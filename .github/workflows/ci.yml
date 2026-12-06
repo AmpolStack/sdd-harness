@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Unit tests
+        run: node --test tests/*.test.mjs
+      - name: Doctor
+        run: node bin/sdd-harness.mjs doctor
+      - name: Install smoke test
+        run: |
+          tmp="$(mktemp -d)"
+          git -C "$tmp" init -q
+          node bin/sdd-harness.mjs init --target "$tmp" --engine both
+          node bin/sdd-harness.mjs doctor --target "$tmp"

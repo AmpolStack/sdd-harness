@@ -1,0 +1,9 @@
+# Runtime state written by hooks and agents
+.sdd/state/
+.sdd/handoffs/
+
+# Local install probes
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db

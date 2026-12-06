@@ -1,0 +1,3 @@
+#!/bin/sh
+# sdd-harness pre-commit guard.
+exec node .sdd/runtime/precommit.mjs

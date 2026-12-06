@@ -1,0 +1,39 @@
+{
+  "name": "sdd-harness",
+  "version": "0.1.0",
+  "description": "Deterministic SDD harness for Claude Code and OpenCode: commands, skills, agents, guardrails and hooks.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "sdd-harness": "bin/sdd-harness.mjs",
+    "harness": "bin/sdd-harness.mjs"
+  },
+  "files": [
+    "bin",
+    "harness",
+    "adapters",
+    "docs",
+    "README.md",
+    "README.es.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "doctor": "node bin/sdd-harness.mjs doctor",
+    "install:local": "node bin/sdd-harness.mjs init --target .",
+    "check": "node --test tests/*.test.mjs && node bin/sdd-harness.mjs doctor"
+  },
+  "keywords": [
+    "sdd",
+    "spec-driven-development",
+    "claude-code",
+    "opencode",
+    "harness",
+    "agents",
+    "guardrails",
+    "hooks"
+  ]
+}

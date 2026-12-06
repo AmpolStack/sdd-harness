@@ -1,0 +1,235 @@
+# sdd-harness
+
+Harness determinista de Spec-Driven Development para **Claude Code** y **OpenCode**.
+
+Incluye commands, skills, agents, guardrails y hooks. La regla central es que **los permisos viven en el harness, no en el prompt**: cada escritura, comando de shell y delegación se valida con código determinista antes de que la tool se ejecute.
+
+```text
+/sdd-new payments --mode auto
+  -> orchestrator-dev -> sdd-specifier -> sdd-planner -> sdd-implementer
+  -> sdd-test-runner -> sdd-reviewer -> sdd-archiver
+```
+
+## Por qué existe
+
+Un agente puede ignorar una instrucción. No puede ignorar un hook `PreToolUse` ni una regla de permisos del motor.
+
+| Artefacto | Qué es | Quién lo invoca | Permisos |
+|---|---|---|---|
+| Skill | Procedimiento cargable (`SKILL.md`) | El agente | Hereda los del agente |
+| Command | Punto de entrada `/nombre` | El humano o CI | Selecciona agente y argumentos |
+| Guardrail | Restricción declarativa | El harness | Bloquea o permite |
+| Hook | Script determinista | El harness | Bloquea o permite |
+| Agent | Rol con prompt y tools propias | Usuario u orquestador | Lista explícita |
+| Subagent | Instancia aislada | Orquestador | Subconjunto del orquestador, nunca más |
+
+## Adaptadores de motor (la pregunta del proveedor)
+
+**Sí: los artefactos se renderizan por proveedor.** Claude Code y OpenCode no comparten contrato de hooks ni esquema de configuración. Por eso hay una política canónica y dos adaptadores:
+
+```text
+harness/policy.json          única fuente de verdad de permisos
+harness/agents|skills|commands
+        |
+        +-- adapters/claude    -> .claude/{agents,skills,commands,hooks,settings.json}
+        +-- adapters/opencode  -> .opencode/{agents,skills,commands,plugins,opencode.json}
+        +-- .sdd/runtime       -> motor determinista compartido (Node)
+```
+
+`init --engine claude|opencode|both` elige el adaptador. Agregar Codex, Grok o Antigravity después significa escribir un adaptador; la política y sus invariantes no cambian.
+
+## Inicio rápido
+
+El paquete todavía no está publicado en npm. Clona el repositorio e instala en cualquier repositorio:
+
+```bash
+git clone https://github.com/AmpolStack/sdd-harness.git
+cd sdd-harness
+
+# Solo Claude Code
+node bin/sdd-harness.mjs init --target /ruta/a/tu/repo --engine claude
+
+# Solo OpenCode
+node bin/sdd-harness.mjs init --target /ruta/a/tu/repo --engine opencode
+
+# Ambos
+node bin/sdd-harness.mjs init --target /ruta/a/tu/repo --engine both
+
+# Validar
+node bin/sdd-harness.mjs doctor --target /ruta/a/tu/repo
+```
+
+El instalador escribe `.sdd/`, los artefactos del motor elegido, un guard de pre-commit y un bloque administrado en `.gitignore`. Fusiona con `.claude/settings.json` y `.opencode/opencode.json(c)` existentes; no los reemplaza.
+
+Después, en Claude Code u OpenCode:
+
+```text
+/sdd-new payments --mode interactive
+/sdd-continue payments
+/sdd-apply payments
+/sdd-test payments
+/sdd-verify payments
+/sdd-archive payments
+```
+
+Flujo brownfield:
+
+```text
+/quick-propose fix-invoice-total
+/quick-apply fix-invoice-total
+/quick-archive fix-invoice-total
+```
+
+## Commands
+
+Cada agente tiene al menos un command directo (RQ1).
+
+| Command | Agente | Flujo |
+|---|---|---|
+| `/sdd-new <feature>` | `orchestrator-dev` | SDD completo |
+| `/sdd-continue <feature>` | `orchestrator-dev` | SDD completo |
+| `/sdd-plan <feature>` | `sdd-planner` | SDD completo, entrada directa |
+| `/sdd-apply <feature>` | `sdd-implementer` | SDD completo |
+| `/sdd-test <feature>` | `sdd-test-runner` | SDD completo, entrada directa |
+| `/sdd-verify <feature>` | `sdd-reviewer` | SDD completo |
+| `/sdd-archive <feature>` | `sdd-archiver` | SDD completo |
+| `/quick-propose <change>` | `sdd-specifier` | SDD ligero |
+| `/quick-apply <change>` | `sdd-implementer` | SDD ligero |
+| `/quick-archive <change>` | `sdd-archiver` | SDD ligero |
+
+## Matriz de permisos
+
+| Agente | Read | Escritura | Shell | Delegación | Memoria |
+|---|---|---|---|---|---|
+| `orchestrator-dev` | sí | ninguna | `git status`, `git diff --stat`, `git log --oneline` | allowlist explícita | lectura |
+| `sdd-specifier` | sí | `specs/**` | ninguna | ninguna | lectura |
+| `sdd-planner` | sí | `plans/**` | ninguna | ninguna | lectura |
+| `sdd-implementer` | sí | `src/**` (configurable) | allowlist test/build/lint | ninguna | provisional |
+| `sdd-test-runner` | sí | ninguna | allowlist test/coverage | ninguna | ninguna |
+| `sdd-reviewer` | sí | ninguna | ninguna | ninguna | ninguna |
+| `sdd-archiver` | sí | `specs/**` | ninguna | ninguna | autoritativa |
+
+Reglas aplicadas por código:
+
+- Ningún agente delega fuera de su allowlist. `*` es error de validación.
+- `sdd-reviewer` y `sdd-test-runner` tienen `write: false` por diseño.
+- Solo `sdd-archiver` escribe `confidence: authoritative`.
+- `specs/<feature>/spec.md` aprobado es inmutable para todos.
+- `.sdd/state/**`, `.sdd/runtime/**` y `.git/**` no son escribibles por agentes.
+
+## Guardrails y hooks
+
+| Guardrail | Hook | Efecto |
+|---|---|---|
+| `write-scope` | `guard-write-scope` | La ruta debe estar dentro del scope |
+| `bash-allowlist` | `guard-bash-allowlist` | Comandos destructivos siempre denegados; compuestos denegados |
+| `delegation-allowlist` | `guard-task-delegation` | El target debe estar en la lista; `*` rechazado |
+| `no-write` | `guard-no-write` | Roles de revisión no escriben |
+| `memory-confidence` | `post-save-provenance` | `source_agent`, `confidence` y timestamp deben coincidir |
+| `spec-immutability` | `guard-spec-immutability` | Spec aprobada, validada por hook y pre-commit |
+
+Todo guardrail declara un hook. Un guardrail sin hook hace fallar `doctor`.
+
+## Modos de ejecución
+
+| Modo | Comportamiento |
+|---|---|
+| `auto` | Todas las fases; el Gatekeeper valida y detiene ante fallo. |
+| `interactive` (default) | Resumen por fase; acepta `YES`, `NO` o feedback. |
+| `step` | Solo la fase del command invocado. |
+
+El modo se cachea en `.sdd/state/session.json`. Es una capa de conveniencia, **no** un bypass de seguridad: los hooks se aplican igual en los tres modos.
+
+```bash
+node .sdd/runtime/cli.mjs mode set auto
+node .sdd/runtime/cli.mjs mode get
+node .sdd/runtime/cli.mjs mode off   # sale del harness y restaura los permisos normales del repositorio
+```
+
+## Gatekeeper y HALT
+
+| Fase | Pasa cuando |
+|---|---|
+| `post-specifier` | spec/delta existe, secciones no vacías, sin `<...>`, <= 8 tareas |
+| `post-planner` | plan existe, >= 2 tareas atómicas, cada una referencia un archivo |
+| `post-implementer` | diff no vacío; cada archivo existe y está en el scope de código |
+| `post-test-runner` | evidencia de tests con todas las corridas en 0 |
+| `post-reviewer` | veredicto `PASS` |
+| `post-archiver` | archivo, marcador `.approved` y memoria autoritativa existen |
+
+Si falla, escribe `.sdd/state/HALT`. La siguiente delegación se deniega de forma determinista con el diagnóstico. Una nueva corrida de la misma fase que pase lo limpia.
+
+```bash
+node .sdd/runtime/cli.mjs gate post-implementer payments
+```
+
+## Gobernanza de memoria
+
+- `sdd-implementer`: solo `provisional`.
+- `sdd-archiver`: solo `authoritative`.
+- `orchestrator-dev`, `sdd-specifier`, `sdd-planner`: lectura.
+- `sdd-reviewer`, `sdd-test-runner`: ninguna.
+
+Las entradas viven en `.sdd/memory/entries/*.json`. El hook pre-write valida esquema y techo de confianza antes de escribir; el post-write registra procedencia en `.sdd/state/memory-audit.jsonl`. Lo supersedido se marca, no se borra.
+
+## Doctor
+
+```bash
+node bin/sdd-harness.mjs doctor
+node bin/sdd-harness.mjs doctor --permissions
+node bin/sdd-harness.mjs doctor --commands
+node bin/sdd-harness.mjs doctor --hooks
+node bin/sdd-harness.mjs doctor --guardrails
+node bin/sdd-harness.mjs doctor --json
+```
+
+| ID | Verificación |
+|---|---|
+| RQ1 | Cada agente tiene al menos un command |
+| RQ2 | Roles de revisión con `write: false` |
+| RQ3 | Delegación sin wildcard |
+| RQ4 | Todo writer cubierto por `guard-write-scope` |
+| RQ5 | Todo guardrail tiene hook |
+| RQ6 | Solo `sdd-archiver` escribe memoria autoritativa |
+| RQ7 | Gatekeeper cubre todas las fases y escribe HALT |
+| RQ8 | Modo cacheado por sesión |
+| RQ9 | Specs aprobadas inmutables |
+
+## Estructura
+
+```text
+sdd-harness/
+├─ bin/sdd-harness.mjs           CLI: init, doctor, mode, gate, uninstall
+├─ harness/
+│  ├─ policy.json                permisos, commands, guardrails, hooks
+│  ├─ agents/                    prompts canónicos
+│  ├─ skills/                    procedimientos
+│  ├─ commands/                  commands canónicos
+│  └─ runtime/                   motor determinista compartido (sin dependencias)
+├─ adapters/
+│  ├─ claude/hooks/sdd-hook.mjs  entry point de hooks de Claude Code
+│  ├─ opencode/plugins/          plugin OpenCode V2 (compatibilidad V1)
+│  └─ git/pre-commit             guard de inmutabilidad independiente del motor
+├─ tests/                        suites node:test
+└─ docs/                         arquitectura, permisos, flujos, adaptadores
+```
+
+## Alcance y límites
+
+- **No es un sandbox.** Protege tool calls del agente y el límite de pre-commit. Lo que corre fuera del agente (terminal del usuario, CI, dependencia maliciosa) queda fuera.
+- Los commands de fase de Claude Code usan `context: fork`; los commands del orquestador corren en la sesión principal para poder hacer la pregunta interactiva. En ambos casos la capa de hooks sigue siendo la autoridad aunque el fork herede un pool de tools más amplio.
+- La integración con OpenCode apunta a la API de plugins V2 (`ctx.tool.hook`). La forma V1 `server()` se incluye como compatibilidad best-effort.
+- Si `navori render --apply` regenera `.claude/settings.json` en un repositorio que también usa [navori](https://github.com/AmpolStack/navori-x), vuelve a ejecutar `sdd-harness init --engine claude` y valida con `doctor`. El harness no modifica navori.
+- El scope de código por defecto es `src/**`. Cambia `paths.sourceRoots` en `.sdd/policy.json` para `apps/`, `packages/`, monorepos o un servicio concreto.
+
+## Desarrollo
+
+```bash
+npm test          # node:test, sin dependencias
+npm run doctor    # valida la política canónica y el layout fuente
+npm run check     # tests + doctor
+```
+
+## Licencia
+
+MIT.

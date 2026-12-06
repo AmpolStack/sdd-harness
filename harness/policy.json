@@ -1,0 +1,311 @@
+{
+  "name": "sdd-harness",
+  "version": "0.1.0",
+  "description": "Deterministic SDD harness: commands, skills, agents, guardrails and hooks for Claude Code and OpenCode.",
+  "paths": {
+    "specs": "specs",
+    "plans": "plans",
+    "sourceRoots": ["src/**"],
+    "memory": ".sdd/memory/entries",
+    "state": ".sdd/state",
+    "handoffs": ".sdd/handoffs"
+  },
+  "modes": {
+    "default": "interactive",
+    "allowed": ["auto", "interactive", "step"],
+    "stateFile": ".sdd/state/session.json"
+  },
+  "memory": {
+    "root": ".sdd/memory/entries",
+    "confidenceOrder": ["provisional", "authoritative"],
+    "statuses": ["active", "superseded", "rejected"],
+    "write": {
+      "orchestrator-dev": "read",
+      "sdd-specifier": "read",
+      "sdd-planner": "read",
+      "sdd-implementer": "provisional",
+      "sdd-test-runner": "none",
+      "sdd-reviewer": "none",
+      "sdd-archiver": "authoritative"
+    }
+  },
+  "agents": {
+    "orchestrator-dev": {
+      "description": "Coordinates an SDD flow: selects the mode, delegates each phase to its scoped agent, runs the Gatekeeper between phases and never writes code.",
+      "mode": "primary",
+      "read": true,
+      "write": [],
+      "bash": ["git status", "git diff --stat", "git log --oneline"],
+      "delegate": [
+        "sdd-specifier",
+        "sdd-planner",
+        "sdd-implementer",
+        "sdd-test-runner",
+        "sdd-reviewer",
+        "sdd-archiver"
+      ],
+      "memory": "read",
+      "commands": ["sdd-new", "sdd-continue"],
+      "skills": ["sdd-orchestrate", "sdd-gatekeeper", "sdd-memory"],
+      "model": "opus"
+    },
+    "sdd-specifier": {
+      "description": "Writes the feature spec or the brownfield spec delta. Owns specs/** and never touches source code.",
+      "mode": "subagent",
+      "read": true,
+      "write": ["specs/**"],
+      "bash": [],
+      "delegate": [],
+      "memory": "read",
+      "commands": ["quick-propose"],
+      "skills": ["sdd-specify", "sdd-memory"],
+      "model": "sonnet"
+    },
+    "sdd-planner": {
+      "description": "Turns an approved spec into an atomic, file-referenced plan. Owns plans/** and never implements.",
+      "mode": "subagent",
+      "read": true,
+      "write": ["plans/**"],
+      "bash": [],
+      "delegate": [],
+      "memory": "read",
+      "commands": ["sdd-plan"],
+      "skills": ["sdd-plan", "sdd-memory"],
+      "model": "sonnet"
+    },
+    "sdd-implementer": {
+      "description": "Implements one planned task inside the configured source roots, with tests, and writes provisional memory only when the change yields durable knowledge.",
+      "mode": "subagent",
+      "read": true,
+      "write": ["src/**"],
+      "bash": [
+        "npm test",
+        "npm run test",
+        "npm run test:coverage",
+        "npm run coverage",
+        "npm run build",
+        "npm run lint",
+        "npm run typecheck",
+        "bun test",
+        "bun run test",
+        "bun run test:coverage",
+        "bun run build",
+        "bun run lint",
+        "bun run typecheck",
+        "pnpm test",
+        "pnpm run test",
+        "pnpm run build",
+        "pnpm run lint",
+        "pnpm run typecheck",
+        "yarn test",
+        "yarn build",
+        "yarn lint",
+        "pytest",
+        "python -m pytest",
+        "go test",
+        "go build",
+        "go vet",
+        "cargo test",
+        "cargo build",
+        "cargo clippy",
+        "cargo fmt --check",
+        "npx tsc",
+        "tsc",
+        "eslint",
+        "vitest run",
+        "jest"
+      ],
+      "delegate": [],
+      "memory": "provisional",
+      "commands": ["sdd-apply", "quick-apply"],
+      "skills": ["sdd-implement", "sdd-memory"],
+      "model": "sonnet"
+    },
+    "sdd-test-runner": {
+      "description": "Runs tests and coverage only. Cannot modify files; the harness records the evidence it produces.",
+      "mode": "subagent",
+      "read": true,
+      "write": [],
+      "bash": [
+        "npm test",
+        "npm run test",
+        "npm run test:coverage",
+        "npm run coverage",
+        "bun test",
+        "bun run test",
+        "bun run test:coverage",
+        "pnpm test",
+        "pnpm run test",
+        "yarn test",
+        "pytest",
+        "python -m pytest",
+        "go test",
+        "cargo test",
+        "vitest run",
+        "jest"
+      ],
+      "delegate": [],
+      "memory": "none",
+      "commands": ["sdd-test"],
+      "skills": ["sdd-test"],
+      "model": "sonnet"
+    },
+    "sdd-reviewer": {
+      "description": "Reviews the diff against the spec and emits a PASS or FAIL verdict. Has no write and no shell: its value is independence.",
+      "mode": "subagent",
+      "read": true,
+      "write": [],
+      "bash": [],
+      "delegate": [],
+      "memory": "none",
+      "commands": ["sdd-verify"],
+      "skills": ["sdd-review"],
+      "model": "opus"
+    },
+    "sdd-archiver": {
+      "description": "Closes a change: promotes the delta into the canonical archive, marks the spec approved and writes authoritative memory. The only authoritative memory writer.",
+      "mode": "subagent",
+      "read": true,
+      "write": ["specs/**"],
+      "bash": [],
+      "delegate": [],
+      "memory": "authoritative",
+      "commands": ["sdd-archive", "quick-archive"],
+      "skills": ["sdd-archive", "sdd-memory"],
+      "model": "sonnet"
+    }
+  },
+  "commands": {
+    "sdd-new": {
+      "agent": "orchestrator-dev",
+      "description": "Start a full SDD flow: explore, spec, plan, implement, test, review, archive.",
+      "usage": "<feature> [--mode auto|interactive|step]",
+      "skill": "sdd-orchestrate"
+    },
+    "sdd-continue": {
+      "agent": "orchestrator-dev",
+      "description": "Advance the current SDD flow to its next phase.",
+      "usage": "<feature> [--mode auto|interactive|step]",
+      "skill": "sdd-orchestrate"
+    },
+    "sdd-plan": {
+      "agent": "sdd-planner",
+      "description": "Create or refresh the atomic plan for an approved spec.",
+      "usage": "<feature>",
+      "skill": "sdd-plan"
+    },
+    "sdd-apply": {
+      "agent": "sdd-implementer",
+      "description": "Implement the next batch of planned tasks inside the source scope.",
+      "usage": "<feature> [task-id]",
+      "skill": "sdd-implement"
+    },
+    "sdd-test": {
+      "agent": "sdd-test-runner",
+      "description": "Run the test suite and coverage, recording evidence without writing code.",
+      "usage": "<feature>",
+      "skill": "sdd-test"
+    },
+    "sdd-verify": {
+      "agent": "sdd-reviewer",
+      "description": "Review the change against the spec and emit PASS or FAIL.",
+      "usage": "<feature>",
+      "skill": "sdd-review"
+    },
+    "sdd-archive": {
+      "agent": "sdd-archiver",
+      "description": "Archive an approved change and promote authoritative memory.",
+      "usage": "<feature>",
+      "skill": "sdd-archive"
+    },
+    "quick-propose": {
+      "agent": "sdd-specifier",
+      "description": "Write a small ADDED/MODIFIED/REMOVED spec delta for brownfield work.",
+      "usage": "<change>",
+      "skill": "sdd-specify"
+    },
+    "quick-apply": {
+      "agent": "sdd-implementer",
+      "description": "Apply a small spec delta inside the source scope.",
+      "usage": "<change>",
+      "skill": "sdd-implement"
+    },
+    "quick-archive": {
+      "agent": "sdd-archiver",
+      "description": "Integrate a quick-change delta into the canonical archive and memory.",
+      "usage": "<change>",
+      "skill": "sdd-archive"
+    }
+  },
+  "guardrails": {
+    "write-scope": {
+      "hook": "guard-write-scope",
+      "appliesTo": ["sdd-specifier", "sdd-planner", "sdd-implementer", "sdd-archiver"]
+    },
+    "bash-allowlist": {
+      "hook": "guard-bash-allowlist",
+      "appliesTo": ["orchestrator-dev", "sdd-implementer", "sdd-test-runner"]
+    },
+    "delegation-allowlist": {
+      "hook": "guard-task-delegation",
+      "appliesTo": ["orchestrator-dev"]
+    },
+    "no-write": {
+      "hook": "guard-no-write",
+      "appliesTo": ["orchestrator-dev", "sdd-test-runner", "sdd-reviewer"]
+    },
+    "memory-confidence": {
+      "hook": "post-save-provenance",
+      "appliesTo": ["sdd-implementer", "sdd-archiver"]
+    },
+    "spec-immutability": {
+      "hook": "guard-spec-immutability",
+      "appliesTo": ["*"]
+    }
+  },
+  "hooks": {
+    "guard-write-scope": { "event": "pre-write", "guardrail": "write-scope" },
+    "guard-bash-allowlist": { "event": "pre-bash", "guardrail": "bash-allowlist" },
+    "guard-task-delegation": { "event": "pre-delegation", "guardrail": "delegation-allowlist" },
+    "guard-no-write": { "event": "pre-write", "guardrail": "no-write" },
+    "guard-spec-immutability": { "event": "pre-write", "guardrail": "spec-immutability" },
+    "post-save-provenance": { "event": "pre-write+post-write", "guardrail": "memory-confidence" }
+  },
+  "deniedCommands": [
+    "rm -rf",
+    "rm -fr",
+    "rm -r",
+    "rm -R",
+    "rm --recursive",
+    "sudo",
+    "mkfs",
+    "dd if=",
+    "chmod -R",
+    "chown -R",
+    "git push --force",
+    "git push -f",
+    "git reset --hard",
+    "git clean -f",
+    "git clean -d",
+    "shutdown",
+    "reboot",
+    "curl | sh",
+    "wget | sh"
+  ],
+  "gatekeeper": {
+    "stateDir": ".sdd/state/gate",
+    "haltFile": ".sdd/state/HALT",
+    "phases": [
+      "post-specifier",
+      "post-planner",
+      "post-implementer",
+      "post-test-runner",
+      "post-reviewer",
+      "post-archiver"
+    ]
+  },
+  "immutability": {
+    "approvedMarker": ".approved",
+    "registry": ".sdd/state/immutable.json"
+  }
+}

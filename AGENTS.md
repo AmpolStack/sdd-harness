@@ -1,0 +1,46 @@
+# AGENTS.md — sdd-harness
+
+## What this repository is
+
+A canonical SDD policy (`harness/`) plus two engine adapters (`adapters/claude`, `adapters/opencode`) and one deterministic runtime (`harness/runtime`). It is not a fork of navori and does not modify it.
+
+## Invariants
+
+1. Permissions live in `harness/policy.json` and in deterministic code, never only in a prompt.
+2. Every guardrail declares a hook. A guardrail without a hook is a configuration error.
+3. Delegation is an explicit allowlist. `*` is a validation error.
+4. `sdd-reviewer` and `sdd-test-runner` never write.
+5. Only `sdd-archiver` writes `confidence: authoritative`.
+6. Approved `specs/<feature>/spec.md` is immutable for every agent, including the archiver.
+7. Agents never write `.sdd/state/**` or `.sdd/runtime/**`.
+8. The execution mode is a convenience layer, not a security bypass.
+9. The Gatekeeper is autonomous but writes a HALT diagnostic on failure.
+10. `doctor` must pass on the source tree and on a fresh installed target.
+
+## Development
+
+```bash
+node --test tests/*.test.mjs
+node bin/sdd-harness.mjs doctor
+```
+
+Test the installer in a throwaway repository:
+
+```bash
+node bin/sdd-harness.mjs init --target /tmp/throwaway --engine both
+node bin/sdd-harness.mjs doctor --target /tmp/throwaway
+```
+
+## Style
+
+- Runtime is zero-dependency Node ESM.
+- Code and identifiers in English.
+- No model call in a guard decision.
+- A denial must include a stable `code`, a reason and an actionable route.
+- Keep the policy and the docs in sync; `doctor` is the executable contract.
+
+## Pull requests
+
+- One concern per PR.
+- Add or update a test for every guard behavior.
+- Do not weaken a guard to make a test pass; fix the scope or the policy.
