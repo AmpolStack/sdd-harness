@@ -6,7 +6,7 @@ import {
   toRelative,
 } from "./glob.mjs";
 import { isHarnessAgent, maxMemoryConfidence, resolveAgent } from "./policy.mjs";
-import { isApprovedSpec } from "./state.mjs";
+import { findGrant, isApprovedSpec } from "./state.mjs";
 
 const WRITE_TOOLS = new Set([
   "Write",
@@ -164,6 +164,15 @@ export function evaluateWrite({ policy, root, agentId, filePath, cwd, content, t
       "NO_WRITE",
       `${id} is read-only by design`,
       "Route the change to sdd-specifier, sdd-planner, sdd-implementer or sdd-archiver.",
+    );
+  }
+
+  const grant = findGrant(root, policy, id);
+  if (grant && Array.isArray(grant.scope) && grant.scope.length > 0 && !matchesAny(grant.scope, relative)) {
+    return deny(
+      "GRANT_SCOPE",
+      `${relative} is outside the scoped grant issued for ${id}`,
+      "The grant cannot exceed the agent's static scope and may be narrower.",
     );
   }
 

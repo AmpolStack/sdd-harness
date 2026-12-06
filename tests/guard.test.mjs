@@ -11,6 +11,7 @@ import {
   evaluateDelegation,
   evaluateWrite,
 } from "../harness/runtime/guard.mjs";
+import { issueGrant } from "../harness/runtime/state.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
@@ -209,6 +210,36 @@ test("delegation allowlist has no wildcard escape", () => {
   assert.equal(run("orchestrator-dev", "general-purpose").code, "DELEGATION_ALLOWLIST");
   assert.equal(run("orchestrator-dev", "*").code, "DELEGATION_WILDCARD");
   assert.equal(run("sdd-implementer", "sdd-implementer").code, "DELEGATION_NOT_ALLOWED");
+});
+
+test("a scoped grant can narrow but never widen the static scope", () => {
+  const repo = tempRepo();
+  issueGrant(repo, policy, { agentId: "sdd-implementer", scope: ["src/payments/charge.ts"], parentAgent: "orchestrator-dev" });
+
+  const outsideGrant = evaluateWrite({
+    policy,
+    root: repo,
+    agentId: "sdd-implementer",
+    filePath: path.join(repo, "src", "payments", "refund.ts"),
+    content: "x",
+    tool: "Write",
+    session: { active: true },
+  });
+  assert.equal(outsideGrant.decision, "deny");
+  assert.equal(outsideGrant.code, "GRANT_SCOPE");
+
+  const repo2 = tempRepo();
+  const outsideStatic = evaluateWrite({
+    policy,
+    root: repo2,
+    agentId: "sdd-implementer",
+    filePath: path.join(repo2, "scripts", "deploy.sh"),
+    content: "x",
+    tool: "Write",
+    session: { active: true },
+  });
+  assert.equal(outsideStatic.decision, "deny");
+  assert.equal(outsideStatic.code, "WRITE_SCOPE");
 });
 
 test("inactive sessions leave normal repository permissions alone", () => {

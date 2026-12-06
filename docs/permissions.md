@@ -51,7 +51,7 @@ The denylist is checked even when no SDD session is active. This makes `rm -rf` 
 - `*` is rejected as a policy error and as a runtime target.
 - A phase agent that tries to delegate to another phase is denied.
 
-The runtime also issues a grant at `SubagentStart` with the child's static scope. The grant is an audit record and an intersection point; the static policy remains the hard ceiling.
+The runtime also issues a grant at `SubagentStart` with the child's static scope. The guard intersects the grant with the agent's static write scope, so a grant can be narrower but never wider. The static policy remains the hard ceiling.
 
 ## Memory ceilings
 
