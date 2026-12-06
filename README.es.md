@@ -214,6 +214,19 @@ sdd-harness/
 └─ docs/                         arquitectura, permisos, flujos, adaptadores
 ```
 
+## Relación con navori-x
+
+El modelo de permisos y la taxonomía de artefactos se inspiran en [navori-x](https://github.com/AmpolStack/navori-x), pero este repositorio es independiente: no modifica navori-x, no lo importa y no lo necesita en runtime.
+
+navori-x renderiza archivos por motor desde `engines` en `navori.config.json`. Este harness hace lo mismo desde `--engine`:
+
+- `claude` -> `.claude/agents`, `.claude/skills`, `.claude/commands`, `.claude/hooks`, `.claude/settings.json`.
+- `opencode` -> `.opencode/agents`, `.opencode/skills`, `.opencode/commands`, `.opencode/plugins`, `.opencode/opencode.json`.
+
+Una diferencia importa: el renderer de OpenCode de navori-x emite agents, skills y commands, pero no hooks. Por eso la aplicación determinista en OpenCode necesita el plugin que se incluye aquí (`.opencode/plugins/sdd-harness.js`). La elección de proveedor cambia la capa de hooks, no solo las rutas.
+
+Si un repositorio usa ambas herramientas, `navori render --apply` puede regenerar `.claude/settings.json`. Vuelve a ejecutar `sdd-harness init --engine claude` y `doctor` después; el harness detecta hooks faltantes. Nunca edita navori ni sus bloques administrados.
+
 ## Alcance y límites
 
 - **No es un sandbox.** Protege tool calls del agente y el límite de pre-commit. Lo que corre fuera del agente (terminal del usuario, CI, dependencia maliciosa) queda fuera.
