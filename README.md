@@ -214,8 +214,11 @@ sdd-harness/
 │  ├─ claude/hooks/sdd-hook.mjs  Claude Code hook entry point
 │  ├─ opencode/plugins/          OpenCode V2 plugin (V1 server compatibility)
 │  └─ git/pre-commit             engine-independent immutability guard
+├─ scripts/
+│  ├─ live/                      real CLI verification (OpenCode, Claude Code)
+│  └─ export-navori.mjs          Navori-importable source tree
 ├─ tests/                        node:test suites
-└─ docs/                         architecture, permissions, flows, adapters
+└─ docs/                         architecture, permissions, flows, adapters, live tests
 ```
 
 ## Live verification
