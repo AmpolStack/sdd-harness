@@ -1,0 +1,11 @@
+---
+description: "Validate DESIGN.md with the official design.md linter and publish it only when it has no errors."
+agent: design-specifier
+subagent: true
+---
+
+Validate and, if clean, publish: $ARGUMENTS
+
+Load the `design-lint` skill. Run the official linter, classify the findings,
+and leave `DESIGN.md` unchanged when `errors > 0`. Return the counts and the
+exact command with its exit code.

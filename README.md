@@ -215,6 +215,24 @@ Navori importa **9 skills, 7 agentes y 10 comandos**. No registra hooks ni rende
 
 Ver [`docs/navori-integration.md`](./docs/navori-integration.md).
 
+## design-harness (subpaquete)
+
+[`design-harness/`](./design-harness) es un harness autocontenido para el agente
+`design-specifier`: extrae, normaliza, genera y valida un `DESIGN.md`, y
+materializa el mismo agente en Claude Code y OpenCode. No sustituye al harness
+SDD ni registra sus hooks; es un paquete independiente dentro de este
+repositorio.
+
+```bash
+cd design-harness
+node bin/design-harness.mjs init --target /ruta/a/tu/repo --engine both
+node bin/design-harness.mjs doctor --target /ruta/a/tu/repo
+```
+
+Solo escribe `DESIGN.md` y `design/**`, solo ejecuta la allowlist de
+`npx brandmd`, `npx designlang` y `npx --package @google/design.md designmd`, y
+no publica `DESIGN.md` si el lint tiene errores.
+
 ## Estructura
 
 ```text
