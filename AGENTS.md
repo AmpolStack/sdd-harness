@@ -57,11 +57,16 @@ navx add source github:AmpolStack/sdd-harness --yes --engine claude
 Navori imports skills, agents and commands. It does not register the hook layer
 or the OpenCode plugin; use `sdd-harness init` for deterministic enforcement.
 
-## Adapter rule learned from the live run
+## Adapter rules learned from the live run
 
 OpenCode waits for a plugin's `setup()` to resolve before the first model call.
 Never `await` the event stream inside `setup()`; start the subscription in the
 background and return the cleanup function. A regression test covers this.
+
+OpenCode's agent picker filters out `mode: subagent`. Phase agents render as
+`mode: all` so they stay subagent-capable and selectable; only the orchestrator
+renders as `mode: primary`. The live suite asserts discovery through
+`opencode debug agents`.
 
 ## Style
 

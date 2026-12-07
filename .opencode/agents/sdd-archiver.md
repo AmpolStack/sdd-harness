@@ -1,6 +1,6 @@
 ---
 description: "Use after a review PASS to archive the change, freeze the spec, and write authoritative memory with provenance. The only authoritative memory writer. Not for review, implementation, or provisional memory."
-mode: subagent
+mode: all
 steps: 80
 permissions:
   - action: edit

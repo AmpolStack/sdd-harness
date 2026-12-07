@@ -104,7 +104,7 @@ The hook receives `agent_id` and `agent_type` for subagent tool calls, which is 
 ```yaml
 ---
 description: "..."
-mode: subagent
+mode: all
 steps: 80
 permissions:
   - action: edit
@@ -138,6 +138,16 @@ permissions:
 ```
 
 OpenCode evaluates rules in order and the last match wins. Broad denies come first; scoped allows come after; ownership denies (`.approved`, `archive/`) come last for non-archivers.
+
+Phase agents render with `mode: all`, not `mode: subagent`: every harness agent has a direct command, and OpenCode only exposes `primary` and `all` agents in the session picker. `all` keeps the agent usable through the subagent tool *and* selectable directly. Only `orchestrator-dev` renders as `mode: primary`, because it is the main SDD session.
+
+Agent files live in `.opencode/agents/<id>.md`. OpenCode 2.4.5 accepts both `.opencode/agent/` and `.opencode/agents/`; the plural form is also what navori discovers, so it is the canonical location. Verify discovery with:
+
+```bash
+opencode debug agents
+```
+
+OpenCode resolves `.opencode` from the directory where the session runs **upward**. It does not look into nested repositories: if OpenCode is open at `navori-x/`, it will not read `navori-x/sdd-harness/.opencode`. Open `sdd-harness/` itself, or run `sdd-harness init --target` in the repository where OpenCode actually runs.
 
 ### Commands
 

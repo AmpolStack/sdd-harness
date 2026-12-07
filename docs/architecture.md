@@ -104,7 +104,7 @@ State is never writable by an agent. The `guard` rejects `.sdd/state/**` and `.s
 
 Claude Code subagents can spawn nested subagents up to three layers, so `orchestrator-dev` can delegate from a forked command context. A fork may inherit a broader tool pool than its agent definition; that is acceptable because the hook layer, not the tool list, is authoritative.
 
-For OpenCode, the orchestrator is a `primary` agent and commands run in the current session (`subagent: false`); the phase agents run as child sessions (`subagent: true`).
+For OpenCode, the orchestrator renders as `mode: primary` and phase agents as `mode: all` so they are both picker-selectable and subagent-capable. Phase commands use `subagent: true`, so `/sdd-*` still runs the phase in a child session; `orchestrator-dev` commands run in the current session.
 
 ## Fail-closed boundaries
 

@@ -1,6 +1,6 @@
 ---
 description: "Use when a change needs fresh test and coverage evidence from allowlisted commands. Runs only; cannot edit files or fix failures. Not for implementing fixes, reviewing the diff, or writing memory."
-mode: subagent
+mode: all
 steps: 80
 permissions:
   - action: edit

@@ -1,6 +1,6 @@
 ---
 description: "Use when a change is ready for an independent PASS or FAIL verdict against its spec, plan, diff, and fresh test evidence. No write, no shell. Not for fixing code, running tests, or archiving."
-mode: subagent
+mode: all
 steps: 80
 permissions:
   - action: edit

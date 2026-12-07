@@ -1,6 +1,6 @@
 ---
 description: "Use when a feature needs a one-page spec or brownfield work needs an ADDED/MODIFIED/REMOVED delta with observable acceptance criteria. Owns specs/** and never touches source. Not for planning, implementation, testing, review, or archiving."
-mode: subagent
+mode: all
 steps: 80
 permissions:
   - action: edit

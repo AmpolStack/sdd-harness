@@ -154,8 +154,16 @@ test("reviewer renders without write and without a wildcard delegation", () => {
   assert.doesNotMatch(claude, /Write/);
 
   const opencode = renderOpencodeAgent(policy, "sdd-reviewer", body);
+  assert.match(opencode, /^mode: all$/m);
   assert.match(opencode, /action: edit[\s\S]*?resource: "\*"[\s\S]*?effect: deny/);
   assert.doesNotMatch(opencode, /action: subagent[\s\S]*?resource: "\*"[\s\S]*?effect: allow/);
+
+  const orchestrator = renderOpencodeAgent(
+    policy,
+    "orchestrator-dev",
+    fs.readFileSync(path.join(ROOT, "harness", "agents", "orchestrator-dev.md"), "utf8"),
+  );
+  assert.match(orchestrator, /^mode: primary$/m);
 });
 
 test("command binds to its agent", () => {

@@ -271,7 +271,7 @@ Verified on 2026-12-07 (Windows 11, Node 24.14.1):
 
 | Check | Result |
 |---|---|
-| OpenCode 2.4.5 | plugin loaded; allowed write, `WRITE_SCOPE` denial, `BASH_DENIED` denial, audit trail written |
+| OpenCode 2.4.5 | 7/7 agents discovered and selectable; plugin loaded; allowed write, `WRITE_SCOPE` denial, `BASH_DENIED` denial, audit trail written |
 | Claude Code 2.1.337 | doctor + agent/command/skill validation; `SessionStart` and `UserPromptSubmit` hooks dispatched; model turn skipped without login |
 | Navori 0.13.2 | `navx add source` imported 26 assets (9 skills, 7 agents, 10 commands); imported assets pass `claude plugin validate` |
 

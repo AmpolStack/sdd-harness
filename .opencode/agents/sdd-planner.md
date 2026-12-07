@@ -1,6 +1,6 @@
 ---
 description: "Use after a spec is approved to turn its outcome into atomic, file-referenced tasks with independent verification. Owns plans/** and never implements. Not for writing the spec, code, tests, review, or archive."
-mode: subagent
+mode: all
 steps: 80
 permissions:
   - action: edit

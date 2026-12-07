@@ -197,6 +197,34 @@ function bashProbe({ calls, events }) {
   return { status: "PASS", detail: "BASH_DENIED for sudo" };
 }
 
+/**
+ * `opencode debug agents` is the engine's own view of discovered agents. It
+ * catches a wrong directory or a mode that the picker would hide, which a
+ * plain file check cannot.
+ */
+function agentDiscovery(repo, binary, ids) {
+  const result = run(binary, ["debug", "agents"], repo);
+  if (result.status !== 0) {
+    return { status: "SKIP", detail: "`opencode debug agents` is unavailable in this build" };
+  }
+  let agents;
+  try {
+    agents = JSON.parse(result.stdout);
+  } catch {
+    return { status: "FAIL", detail: "`opencode debug agents` did not return JSON" };
+  }
+  const found = new Map(agents.map((agent) => [agent.id, agent]));
+  const missing = ids.filter((id) => !found.has(id));
+  if (missing.length > 0) {
+    return { status: "FAIL", detail: `not discovered: ${missing.join(", ")}` };
+  }
+  const hidden = ids.filter((id) => !["primary", "all"].includes(found.get(id).mode));
+  if (hidden.length > 0) {
+    return { status: "FAIL", detail: `discovered but hidden from the picker: ${hidden.join(", ")}` };
+  }
+  return { status: "PASS", detail: `${ids.length}/${ids.length} agents selectable` };
+}
+
 function main() {
   const binary = opencodeBinary();
   if (!binary) {
@@ -215,6 +243,13 @@ function main() {
   const cleanConfig = path.join(repo, ".opencode", "live-config.json");
   fs.writeFileSync(cleanConfig, JSON.stringify({ $schema: "https://opencode.ai/config.json", mcp: {} }));
   process.env.OPENCODE_CONFIG = cleanConfig;
+
+  const policy = JSON.parse(fs.readFileSync(path.join(repo, ".sdd", "policy.json"), "utf8"));
+  const discovery = agentDiscovery(repo, binary, Object.keys(policy.agents));
+  const discoveryIcon =
+    discovery.status === "PASS" ? "PASS" : discovery.status === "FAIL" ? "FAIL" : "SKIP";
+  console.log(`${discoveryIcon}  agents are discovered and selectable — ${discovery.detail}`);
+  let failures = discovery.status === "FAIL" ? 1 : 0;
 
   const scenarios = [
     runScenario({
@@ -245,7 +280,6 @@ function main() {
     }),
   ];
 
-  let failures = 0;
   for (const scenario of scenarios) {
     const icon = scenario.status === "PASS" ? "PASS" : scenario.status === "FAIL" ? "FAIL" : "SKIP";
     if (scenario.status === "FAIL") failures += 1;

@@ -1,6 +1,6 @@
 ---
 description: "Use when an approved plan task is ready to implement inside the configured source roots, with an executable check and no scope creep. Writes provisional memory only. Not for specs, plans, review, tests, or authoritative memory."
-mode: subagent
+mode: all
 steps: 80
 permissions:
   - action: edit

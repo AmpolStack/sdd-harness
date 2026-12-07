@@ -97,12 +97,16 @@ export function permissionRules(policy, agent, id = agent.id) {
 
 export function renderOpencodeAgent(policy, id, body) {
   const agent = policy.agents[id];
+  // OpenCode only offers primary and `all` agents in the session picker.
+  // Every harness agent has a direct command, so a phase agent must be
+  // selectable directly and still be usable through the subagent tool.
+  const mode = agent.mode === "primary" ? "primary" : "all";
   const lines = [
     "---",
     `description: ${yamlString(agent.description)}`,
-    `mode: ${agent.mode ?? "subagent"}`,
+    `mode: ${mode}`,
   ];
-  if (agent.mode !== "primary") lines.push("steps: 80");
+  if (mode !== "primary") lines.push("steps: 80");
   lines.push("permissions:");
   for (const rule of permissionRules(policy, agent, id)) {
     lines.push(`  - action: ${rule.action}`);
