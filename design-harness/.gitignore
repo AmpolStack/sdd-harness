@@ -1,8 +1,0 @@
-# Runtime state written by the hooks
-.design-harness/state/
-
-# Local install probes
-node_modules/
-npm-debug.log*
-.DS_Store
-Thumbs.db
