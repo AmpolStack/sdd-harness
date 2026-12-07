@@ -31,7 +31,7 @@
   },
   "agents": {
     "orchestrator-dev": {
-      "description": "Coordinates an SDD flow: selects the mode, delegates each phase to its scoped agent, runs the Gatekeeper between phases and never writes code.",
+      "description": "Use when starting, resuming, or routing an SDD flow, or when a phase result must be gated before the next delegation. Coordinates scoped agents and the Gatekeeper; never writes code. Not for writing specs, plans, code, tests, reviews, or archives.",
       "mode": "primary",
       "read": true,
       "write": [],
@@ -47,10 +47,17 @@
       "memory": "read",
       "commands": ["sdd-new", "sdd-continue"],
       "skills": ["sdd-orchestrate", "sdd-gatekeeper", "sdd-memory"],
-      "model": "opus"
+      "model": "opus",
+      "effort": "xhigh",
+      "maxWords": 500,
+      "admission": {
+        "guarantee": "quality",
+        "signal": "Every phase leaves a Gatekeeper artifact and no orchestrator write reaches the diff.",
+        "retireWhen": "A single main-thread flow keeps the same gate pass rate with fewer tokens over 30 days."
+      }
     },
     "sdd-specifier": {
-      "description": "Writes the feature spec or the brownfield spec delta. Owns specs/** and never touches source code.",
+      "description": "Use when a feature needs a one-page spec or brownfield work needs an ADDED/MODIFIED/REMOVED delta with observable acceptance criteria. Owns specs/** and never touches source. Not for planning, implementation, testing, review, or archiving.",
       "mode": "subagent",
       "read": true,
       "write": ["specs/**"],
@@ -59,10 +66,17 @@
       "memory": "read",
       "commands": ["quick-propose"],
       "skills": ["sdd-specify", "sdd-memory"],
-      "model": "sonnet"
+      "model": "sonnet",
+      "effort": "medium",
+      "maxWords": 380,
+      "admission": {
+        "guarantee": "quality",
+        "signal": "Every spec passes post-specifier without placeholders and a human can run its acceptance script.",
+        "retireWhen": "The orchestrator drafts specs that pass the same gate without a cold start over 30 days."
+      }
     },
     "sdd-planner": {
-      "description": "Turns an approved spec into an atomic, file-referenced plan. Owns plans/** and never implements.",
+      "description": "Use after a spec is approved to turn its outcome into atomic, file-referenced tasks with independent verification. Owns plans/** and never implements. Not for writing the spec, code, tests, review, or archive.",
       "mode": "subagent",
       "read": true,
       "write": ["plans/**"],
@@ -71,10 +85,17 @@
       "memory": "read",
       "commands": ["sdd-plan"],
       "skills": ["sdd-plan", "sdd-memory"],
-      "model": "sonnet"
+      "model": "sonnet",
+      "effort": "medium",
+      "maxWords": 380,
+      "admission": {
+        "guarantee": "quality",
+        "signal": "Every plan passes post-planner and maps each task to an acceptance step.",
+        "retireWhen": "The orchestrator produces plans that pass the same gate without a cold start over 30 days."
+      }
     },
     "sdd-implementer": {
-      "description": "Implements one planned task inside the configured source roots, with tests, and writes provisional memory only when the change yields durable knowledge.",
+      "description": "Use when an approved plan task is ready to implement inside the configured source roots, with an executable check and no scope creep. Writes provisional memory only. Not for specs, plans, review, tests, or authoritative memory.",
       "mode": "subagent",
       "read": true,
       "write": ["src/**"],
@@ -119,10 +140,17 @@
       "memory": "provisional",
       "commands": ["sdd-apply", "quick-apply"],
       "skills": ["sdd-implement", "sdd-memory"],
-      "model": "sonnet"
+      "model": "sonnet",
+      "effort": "medium",
+      "maxWords": 400,
+      "admission": {
+        "guarantee": "quality",
+        "signal": "Every change stays inside the task scope and ships a fresh executable check.",
+        "retireWhen": "Inline implementation keeps the same scope-violation and test-pass rates over 30 days."
+      }
     },
     "sdd-test-runner": {
-      "description": "Runs tests and coverage only. Cannot modify files; the harness records the evidence it produces.",
+      "description": "Use when a change needs fresh test and coverage evidence from allowlisted commands. Runs only; cannot edit files or fix failures. Not for implementing fixes, reviewing the diff, or writing memory.",
       "mode": "subagent",
       "read": true,
       "write": [],
@@ -148,10 +176,17 @@
       "memory": "none",
       "commands": ["sdd-test"],
       "skills": ["sdd-test"],
-      "model": "sonnet"
+      "model": "sonnet",
+      "effort": "low",
+      "maxWords": 320,
+      "admission": {
+        "guarantee": "quality",
+        "signal": "Every test run is recorded with its command and exit code; no writer touches the test.",
+        "retireWhen": "Implementer-run evidence keeps the same false-pass rate over 30 days."
+      }
     },
     "sdd-reviewer": {
-      "description": "Reviews the diff against the spec and emits a PASS or FAIL verdict. Has no write and no shell: its value is independence.",
+      "description": "Use when a change is ready for an independent PASS or FAIL verdict against its spec, plan, diff, and fresh test evidence. No write, no shell. Not for fixing code, running tests, or archiving.",
       "mode": "subagent",
       "read": true,
       "write": [],
@@ -160,10 +195,17 @@
       "memory": "none",
       "commands": ["sdd-verify"],
       "skills": ["sdd-review"],
-      "model": "opus"
+      "model": "opus",
+      "effort": "medium",
+      "maxWords": 340,
+      "admission": {
+        "guarantee": "quality",
+        "signal": "Every verdict cites file:line evidence and the post-reviewer gate rejects a bare PASS.",
+        "retireWhen": "The orchestrator's self-review keeps the same escaped-defect rate over 30 days."
+      }
     },
     "sdd-archiver": {
-      "description": "Closes a change: promotes the delta into the canonical archive, marks the spec approved and writes authoritative memory. The only authoritative memory writer.",
+      "description": "Use after a review PASS to archive the change, freeze the spec, and write authoritative memory with provenance. The only authoritative memory writer. Not for review, implementation, or provisional memory.",
       "mode": "subagent",
       "read": true,
       "write": ["specs/**"],
@@ -172,7 +214,14 @@
       "memory": "authoritative",
       "commands": ["sdd-archive", "quick-archive"],
       "skills": ["sdd-archive", "sdd-memory"],
-      "model": "sonnet"
+      "model": "sonnet",
+      "effort": "low",
+      "maxWords": 320,
+      "admission": {
+        "guarantee": "quality",
+        "signal": "Every archive has a PASS gate, an .approved marker, and one matching authoritative entry.",
+        "retireWhen": "The orchestrator archives with the same provenance pass rate over 30 days."
+      }
     }
   },
   "commands": {

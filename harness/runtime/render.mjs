@@ -28,11 +28,14 @@ function yamlString(value) {
   return JSON.stringify(String(value ?? ""));
 }
 
-function toolsFor(agent) {
+export function toolsFor(agent) {
   const tools = ["Read", "Glob", "Grep"];
   if (agent.write?.length) tools.push("Write", "Edit");
   if (agent.bash?.length) tools.push("Bash");
-  if (agent.delegate?.length) tools.push("Agent");
+  // Navori's agent contract only allows a scoped delegation list, never a bare
+  // `Agent` grant. The hook remains the deterministic layer; this is the
+  // declarative one.
+  if (agent.delegate?.length) tools.push(`Agent(${agent.delegate.join(", ")})`);
   return tools;
 }
 
@@ -45,6 +48,8 @@ export function renderClaudeAgent(policy, id, body) {
     `tools: ${toolsFor(agent).join(", ")}`,
   ];
   if (agent.model) lines.push(`model: ${yamlString(agent.model)}`);
+  if (agent.effort) lines.push(`effort: ${yamlString(agent.effort)}`);
+  if (Number.isInteger(agent.maxWords)) lines.push(`maxWords: ${agent.maxWords}`);
   if (agent.skills?.length) {
     lines.push("skills:");
     for (const skill of agent.skills) lines.push(`  - ${skill}`);

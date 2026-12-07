@@ -1,6 +1,10 @@
 ---
 name: sdd-implement
-description: Implement one planned task inside the source scope with tests, evidence and no scope creep.
+description: Use when an approved plan task is ready to implement inside the source scope, with an executable check and no scope creep. Not for planning, review, or archiving (see sdd-plan, sdd-review, sdd-archive).
+metadata:
+  type: behavior
+  # 240: the output contract and the denial rule are part of the behavior.
+  maxWords: 240
 ---
 
 # Implementation
@@ -8,8 +12,8 @@ description: Implement one planned task inside the source scope with tests, evid
 ## Before writing
 
 1. Read the spec's acceptance criteria and the assigned task.
-2. Read the existing pattern in the touched area.
-3. State the minimal change and the check that will prove it.
+2. Read the existing pattern.
+3. State the minimal change and its check.
 
 ## While writing
 
@@ -21,9 +25,9 @@ description: Implement one planned task inside the source scope with tests, evid
 
 ## Verification
 
-Run only allowlisted commands. Record exact command and exit code. A green command from a previous turn is not evidence; run it in this turn.
+Run only allowlisted commands. Record exact command and exit code. A previous green run is not evidence; rerun it in this turn.
 
-If a guard denies a command or path, stop. The structured denial is the answer. Do not retry with a different spelling or shell trick.
+If a guard denies a command or path, stop. The structured denial is the answer. Do not retry with a different spelling.
 
 ## Memory
 
@@ -40,4 +44,13 @@ memory: <path or "none">
 blockers: <none or concrete>
 ```
 
-No diff dump. No Markdown edits.
+No diff dump.
+
+## Before declaring done
+
+- [ ] The diff stays inside the assigned task's files.
+- [ ] The executable check ran this turn; its exit code is recorded.
+- [ ] A guard denial stopped the work; it was not retried.
+- [ ] Durable knowledge became a provisional entry, or nothing was written.
+
+If any item fails, fix it and re-run the whole list.

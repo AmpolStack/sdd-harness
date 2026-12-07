@@ -1,6 +1,8 @@
 ---
 name: sdd-specify
-description: Write a one-page feature spec or a brownfield ADDED/MODIFIED/REMOVED delta with observable acceptance criteria.
+description: Use when a feature needs a one-page spec, or brownfield work needs an ADDED/MODIFIED/REMOVED delta with observable acceptance criteria. Not for planning, implementation, testing, review, or archiving (see sdd-plan and the phase skills).
+metadata:
+  type: reference
 ---
 
 # Writing the contract
@@ -76,3 +78,14 @@ If `specs/<feature>/.approved` exists, `spec.md` is frozen. Write `specs/<featur
 - Do not add a separate task board.
 - Do not name libraries or function signatures unless the spec is about a public contract.
 - Do not write implementation tasks that cannot be observed.
+
+## Before declaring done
+
+- [ ] One vertical slice, one delivery, no unresolved `<...>`.
+- [ ] Every acceptance step is observable without reading code.
+- [ ] Every state is present or explicitly `n/a` with a reason.
+- [ ] Every task is outcome-shaped and there are at most 8.
+- [ ] No implementation detail leaked into behavior.
+- [ ] An approved spec was not edited; the change lives in `changes/`.
+
+If any item fails, fix it and re-run the whole list.

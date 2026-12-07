@@ -50,7 +50,7 @@ function printHelp() {
 
 Usage:
   sdd-harness init [--engine claude|opencode|both] [--target <dir>] [--force]
-  sdd-harness doctor [--target <dir>] [--json] [--permissions] [--commands] [--hooks] [--guardrails]
+  sdd-harness doctor [--target <dir>] [--json] [--permissions] [--commands] [--hooks] [--guardrails] [--assets]
   sdd-harness mode get|set <auto|interactive|step>|off [--target <dir>]
   sdd-harness gate <phase> <feature> [--target <dir>]
   sdd-harness grants [--target <dir>]
@@ -98,6 +98,7 @@ function filterChecks(checks, args) {
   if (args.commands) return checks.filter((item) => item.id === "RQ1");
   if (args.hooks) return checks.filter((item) => ["RQ4", "RQ5", "RQ9"].includes(item.id));
   if (args.guardrails) return checks.filter((item) => ["RQ5", "RQ9"].includes(item.id));
+  if (args.assets) return checks.filter((item) => ["RQ10", "RQ11", "RQ12"].includes(item.id));
   return checks;
 }
 

@@ -1,6 +1,8 @@
 ---
 name: sdd-orchestrate
-description: Run a full or quick SDD flow with explicit phases, scoped delegation, execution modes and a Gatekeeper between phases.
+description: Use when starting, resuming, or routing an SDD flow, choosing auto/interactive/step, or deciding the next phase after a Gatekeeper result. Not for writing the spec, plan, code, tests, review, or archive (see the phase skills).
+metadata:
+  type: reference
 ---
 
 # SDD orchestration
@@ -55,3 +57,13 @@ If the Gatekeeper writes `.sdd/state/HALT`, stop. Show the structured diagnostic
 - Never write files yourself.
 - Never skip `post-reviewer` before archiving.
 - Keep the chat summary to phase, artifact, gate, next.
+
+## Before declaring done
+
+- [ ] The flow and mode are recorded in `.sdd/state/session.json`.
+- [ ] Every phase went to an allowlisted agent, one at a time.
+- [ ] The Gatekeeper result was read before the next delegation.
+- [ ] A HALT or FAIL stopped the flow with its structured diagnostic.
+- [ ] The orchestrator wrote no file.
+
+If any item fails, fix it and re-run the whole list.

@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { agentIds } from "./policy.mjs";
+import { agentContract, descriptionContract, skillContract } from "./assets.mjs";
+import { checkMirror, MIRROR_ENGINES } from "./mirror.mjs";
 
 function check(id, name, run) {
   try {
@@ -25,6 +27,34 @@ function memoryWriters(policy) {
   return agentIds(policy).filter((id) =>
     ["provisional", "authoritative"].includes(policy.memory?.write?.[id]),
   );
+}
+
+function installedTarget(target) {
+  return fs.existsSync(path.join(target, ".sdd", "manifest.json"));
+}
+
+function firstDir(candidates) {
+  return candidates.find((dir) => fs.existsSync(dir)) ?? null;
+}
+
+function skillDirectory({ root, target }) {
+  if (installedTarget(target)) {
+    return firstDir([
+      path.join(target, ".claude", "skills"),
+      path.join(target, ".opencode", "skills"),
+    ]);
+  }
+  return path.join(root, "harness", "skills");
+}
+
+function agentDirectory({ root, target }) {
+  if (installedTarget(target)) {
+    return firstDir([
+      path.join(target, ".claude", "agents"),
+      path.join(target, ".opencode", "agents"),
+    ]);
+  }
+  return path.join(root, ".claude", "agents");
 }
 
 export function runDoctor({ root, policy, target = root }) {
@@ -171,6 +201,76 @@ export function runDoctor({ root, policy, target = root }) {
         return "git pre-commit guard is missing";
       }
       return true;
+    }),
+  );
+
+  checks.push(
+    check("RQ10", "Skills follow the portable asset contract", () => {
+      const base = skillDirectory({ root, target });
+      if (!base || !fs.existsSync(base)) return "no skills directory found";
+      const failures = [];
+      let checked = 0;
+      for (const id of fs.readdirSync(base)) {
+        const file = path.join(base, id, "SKILL.md");
+        if (!fs.existsSync(file)) continue;
+        checked += 1;
+        const errors = skillContract({ id, text: fs.readFileSync(file, "utf8") });
+        if (errors.length > 0) failures.push(`${id}: ${errors.join(", ")}`);
+      }
+      if (checked === 0) return "no SKILL.md files found";
+      return failures.length === 0 ? true : failures.join("; ");
+    }),
+  );
+
+  checks.push(
+    check("RQ11", "Agents declare frontmatter and an admission test", () => {
+      const failures = [];
+      const claudeAgents = path.join(target, ".claude", "agents");
+      const opencodeAgents = path.join(target, ".opencode", "agents");
+      const sourceAgents = path.join(root, ".claude", "agents");
+      const dir = installedTarget(target)
+        ? firstDir([claudeAgents, opencodeAgents])
+        : sourceAgents;
+      if (!dir || !fs.existsSync(dir)) return "no agent assets found";
+
+      for (const id of agentIds(policy)) {
+        const agent = policy.agents[id];
+        const description = String(agent.description ?? "");
+        for (const error of descriptionContract(description, 340)) {
+          failures.push(`${id}: ${error}`);
+        }
+        const admission = agent.admission ?? {};
+        if (!admission.guarantee || !admission.signal || !admission.retireWhen) {
+          failures.push(`${id}: admission is incomplete`);
+        }
+        if (!fs.existsSync(dir)) continue;
+        const file = path.join(dir, `${id}.md`);
+        if (!fs.existsSync(file)) {
+          failures.push(`${id}: missing ${path.relative(target, file).split("\\").join("/")}`);
+          continue;
+        }
+        if (dir === sourceAgents || dir === claudeAgents) {
+          const errors = agentContract({ id, text: fs.readFileSync(file, "utf8"), policy });
+          if (errors.length > 0) failures.push(`${id}: ${errors.join(", ")}`);
+        }
+      }
+      return failures.length === 0 ? true : failures.join("; ");
+    }),
+  );
+
+  checks.push(
+    check("RQ12", "Self-hosted provider roots match the canonical source", () => {
+      if (installedTarget(target)) return true;
+      const result = checkMirror({
+        root,
+        source: root,
+        policy,
+        engines: MIRROR_ENGINES,
+      });
+      if (result.ok) return true;
+      const shown = result.problems.slice(0, 6).join("; ");
+      const more = result.problems.length > 6 ? ` (+${result.problems.length - 6} more)` : "";
+      return `${shown}${more}; run node scripts/render-self.mjs`;
     }),
   );
 

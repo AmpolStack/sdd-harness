@@ -1,6 +1,8 @@
 ---
 name: sdd-gatekeeper
-description: Validate each SDD phase artifact autonomously and halt the flow with a structured diagnostic when a phase failed.
+description: Use when a phase artifact must be validated deterministically, a Gatekeeper result must be read, or a HALT must be diagnosed. Not for executing the phase itself (see sdd-orchestrate).
+metadata:
+  type: reference
 ---
 
 # Gatekeeper
@@ -15,7 +17,7 @@ The Gatekeeper is deterministic code in `.sdd/runtime/gatekeeper.mjs`. It runs a
 | Phase | Passes when |
 |---|---|
 | `post-specifier` | `spec.md` exists; required headings are present and non-empty; no `<...>` placeholders; task count <= 8 |
-| `post-planner` | `plan.md` exists; at least two atomic tasks; every task references a path |
+| `post-planner` | `plan.md` exists; at least `gatekeeper.minPlanTasks` atomic tasks (default 1); every task references a path |
 | `post-implementer` | the diff is non-empty; every changed file exists and is inside `sourceRoots` or a declared `gatekeeper.allowedChangePaths` entry |
 | `post-test-runner` | `.sdd/state/gate/<feature>/tests.json` exists; at least one run; all exit codes are 0 |
 | `post-reviewer` | `.sdd/state/gate/<feature>/review.json` has `verdict: PASS` and the message includes `findings:` or `evidence:` |
@@ -50,3 +52,12 @@ The orchestrator must stop on HALT. A passing re-run of the same phase clears it
 - A missing artifact is a failure, not a warning.
 - A red test run is a failure even if the implementer claims otherwise.
 - In `auto` mode the Gatekeeper is autonomous but not silent: failure writes HALT and surfaces the diagnostic.
+
+## Before declaring done
+
+- [ ] The phase artifact exists and is non-empty.
+- [ ] The phase result was read from `.sdd/state/gate/<feature>/<phase>.json`.
+- [ ] A FAIL wrote HALT with `code`, `phase`, `feature`, `reason`, and `advice`.
+- [ ] A HALT stopped the next delegation; a passing re-run cleared it.
+
+If any item fails, fix it and re-run the whole list.

@@ -1,5 +1,18 @@
 # Adapters
 
+## Self-hosted provider roots
+
+Both adapters share one renderer: `harness/runtime/mirror.mjs` turns `harness/`
+into `.claude/{agents,commands,skills}` and `.opencode/{agents,commands,skills}`.
+Those roots are committed, so the repository is its own importable source and
+navori can read it without a build step. Hooks, settings and the OpenCode
+plugin are install-time only and are never part of the mirror.
+
+```bash
+node scripts/render-self.mjs           # write changed files
+node scripts/render-self.mjs --check   # drift check (doctor RQ12)
+```
+
 ## Claude Code
 
 ### Files
@@ -16,16 +29,24 @@
 
 ```yaml
 ---
-name: "sdd-reviewer"
-description: "..."
-tools: Read, Glob, Grep
+name: "orchestrator-dev"
+description: "Use when ... Not for ..."
+tools: Read, Glob, Grep, Bash, Agent(sdd-specifier, sdd-planner, sdd-implementer, sdd-test-runner, sdd-reviewer, sdd-archiver)
 model: "opus"
+effort: "xhigh"
+maxWords: 500
 skills:
-  - sdd-review
+  - sdd-orchestrate
+  - sdd-gatekeeper
+  - sdd-memory
 ---
 ```
 
-`tools` omits `Write`, `Edit` and `Bash` for read-only roles. This is the first layer; `guard-no-write` is the deterministic layer.
+`tools` omits `Write`, `Edit` and `Bash` for read-only roles, and delegation is
+always scoped (`Agent(target, ...)`), never a bare `Agent`. This is the first
+layer; `guard-no-write`, `guard-write-scope` and `guard-task-delegation` are the
+deterministic layer. `effort` and `maxWords` follow navori-x's agent contract;
+`doctor` RQ11 checks both the frontmatter and the policy's admission test.
 
 ### Command frontmatter
 

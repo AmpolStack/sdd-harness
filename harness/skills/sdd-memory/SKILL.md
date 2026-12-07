@@ -1,6 +1,8 @@
 ---
 name: sdd-memory
-description: Apply the memory write-gates: provisional versus authoritative confidence, provenance fields and supersession instead of deletion.
+description: Use when deciding whether knowledge is durable and which confidence an agent may write, including provenance and supersession. Not for phase routing or archiving (see sdd-orchestrate, sdd-archive).
+metadata:
+  type: reference
 ---
 
 # Memory governance
@@ -56,3 +58,12 @@ an archive entry must reference the exact feature it closes.
 - Every save is audited at `.sdd/state/memory-audit.jsonl` by the post-tool hook.
 - The journal at `.sdd/journal.md` is ephemeral; promote what matters and let the rest go.
 - `post-archiver` only accepts an authoritative entry whose `feature` matches the archived feature.
+
+## Before declaring done
+
+- [ ] The entry is a decision, root cause, convention, or constraint, not session notes.
+- [ ] The confidence does not exceed the agent's maximum.
+- [ ] `source_agent`, `feature`, `status`, and `timestamp` are present.
+- [ ] A replacement marks the old entry `superseded` instead of deleting it.
+
+If any item fails, fix it and re-run the whole list.

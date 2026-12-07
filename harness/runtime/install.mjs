@@ -1,15 +1,12 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { agentIds, loadPolicy } from "./policy.mjs";
+import { loadPolicy } from "./policy.mjs";
+import { mirrorEntries } from "./mirror.mjs";
 import {
-  renderClaudeAgent,
-  renderClaudeCommand,
   renderClaudeSettings,
-  renderOpencodeAgent,
-  renderOpencodeCommand,
   renderOpencodeConfig,
-  splitFrontmatter,
 } from "./render.mjs";
 
 export const VERSION = "0.1.0";
@@ -18,15 +15,52 @@ function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
-function writeFile(root, rel, content, files) {
-  const file = path.join(root, rel);
-  ensureDir(path.dirname(file));
-  fs.writeFileSync(file, content, "utf8");
-  if (files) files.push(rel.replace(/\\/g, "/"));
+export function sha256(text) {
+  return crypto.createHash("sha256").update(text, "utf8").digest("hex");
 }
 
-function copyFile(source, root, rel, files) {
-  writeFile(root, rel, fs.readFileSync(source, "utf8"), files);
+function readManifest(file) {
+  if (!fs.existsSync(file)) return { hashes: {} };
+  try {
+    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    return { ...value, hashes: value.hashes && typeof value.hashes === "object" ? value.hashes : {} };
+  } catch {
+    return { hashes: {} };
+  }
+}
+
+/**
+ * Write a harness-owned file. Engine assets are protected: a file that exists
+ * on disk and differs from the hash recorded by the previous install is a user
+ * edit, so it is skipped instead of overwritten. `force` replaces it on purpose.
+ */
+function writeFile(root, rel, content, files, options = {}) {
+  const normalized = rel.replace(/\\/g, "/");
+  const file = path.join(root, normalized);
+  const existing = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+  const previous = options.previousHashes?.[normalized];
+  if (options.protect !== false && existing !== null && !options.force) {
+    if (previous === undefined || sha256(existing) !== previous) {
+      options.skipped?.push({
+        path: normalized,
+        reason: previous === undefined ? "existing-file" : "user-modified",
+      });
+      if (options.hashes && previous !== undefined) options.hashes[normalized] = previous;
+      // A file from a previous install stays tracked so uninstall can see it;
+      // a pre-existing user file is not adopted into the manifest.
+      if (files && previous !== undefined) files.push(normalized);
+      return false;
+    }
+  }
+  ensureDir(path.dirname(file));
+  fs.writeFileSync(file, content, "utf8");
+  if (files) files.push(normalized);
+  if (options.hashes) options.hashes[normalized] = sha256(content);
+  return true;
+}
+
+function copyFile(source, root, rel, files, options = {}) {
+  return writeFile(root, rel, fs.readFileSync(source, "utf8"), files, options);
 }
 
 function stripJsonc(text) {
@@ -92,7 +126,7 @@ function isSddHook(handler) {
   return handler?.command === "node" && Array.isArray(handler.args) && handler.args.some((arg) => String(arg).includes("sdd-hook.mjs"));
 }
 
-function mergeClaudeSettings(root, fragment, files) {
+function mergeClaudeSettings(root, fragment, files, options = {}) {
   const file = path.join(root, ".claude", "settings.json");
   let current = {};
   if (fs.existsSync(file)) {
@@ -115,10 +149,13 @@ function mergeClaudeSettings(root, fragment, files) {
   }
   current.permissions = current.permissions && typeof current.permissions === "object" ? current.permissions : {};
   current.permissions.deny = [...new Set([...(current.permissions.deny ?? []), ...(fragment.permissions.deny ?? [])])];
-  writeFile(root, ".claude/settings.json", `${JSON.stringify(current, null, 2)}\n`, files);
+  writeFile(root, ".claude/settings.json", `${JSON.stringify(current, null, 2)}\n`, files, {
+    ...options,
+    protect: false,
+  });
 }
 
-function mergeOpencodeConfig(root, fragment, files) {
+function mergeOpencodeConfig(root, fragment, files, options = {}) {
   const jsonc = path.join(root, ".opencode", "opencode.jsonc");
   const json = path.join(root, ".opencode", "opencode.json");
   const file = fs.existsSync(jsonc) ? jsonc : json;
@@ -137,7 +174,10 @@ function mergeOpencodeConfig(root, fragment, files) {
   current.$schema = current.$schema ?? fragment.$schema;
   current.permissions = [...kept, ...(fragment.permissions ?? [])];
   const target = file.endsWith(".jsonc") ? file : json;
-  writeFile(root, path.relative(root, target), `${JSON.stringify(current, null, 2)}\n`, files);
+  writeFile(root, path.relative(root, target), `${JSON.stringify(current, null, 2)}\n`, files, {
+    ...options,
+    protect: false,
+  });
 }
 
 function gitignoreBlock() {
@@ -158,11 +198,11 @@ function updateGitignore(root) {
   return true;
 }
 
-function installGitHook(root, source, files, warnings) {
+function installGitHook(root, source, files, warnings, options = {}) {
   const sourceHook = path.join(source, "adapters", "git", "pre-commit");
   if (!fs.existsSync(sourceHook)) return;
   const rel = ".githooks/pre-commit";
-  copyFile(sourceHook, root, rel, files);
+  copyFile(sourceHook, root, rel, files, options);
   try {
     fs.chmodSync(path.join(root, rel), 0o755);
   } catch {
@@ -192,58 +232,50 @@ function installGitHook(root, source, files, warnings) {
   }
 }
 
-function installShared(root, source, files) {
+function installShared(root, source, files, options = {}) {
   const policy = loadPolicy(source);
-  writeFile(root, ".sdd/policy.json", `${JSON.stringify(policy, null, 2)}\n`, files);
+  writeFile(root, ".sdd/policy.json", `${JSON.stringify(policy, null, 2)}\n`, files, options);
   const runtime = path.join(source, "harness", "runtime");
   for (const name of fs.readdirSync(runtime)) {
     if (!name.endsWith(".mjs")) continue;
-    copyFile(path.join(runtime, name), root, `.sdd/runtime/${name}`, files);
+    copyFile(path.join(runtime, name), root, `.sdd/runtime/${name}`, files, options);
   }
   for (const dir of ["specs", "plans", ".sdd/memory/entries", ".sdd/state", ".sdd/handoffs"]) {
     ensureDir(path.join(root, dir));
   }
-  writeFile(root, "specs/.gitkeep", "", files);
-  writeFile(root, "plans/.gitkeep", "", files);
-  writeFile(root, ".sdd/memory/entries/.gitkeep", "", files);
+  writeFile(root, "specs/.gitkeep", "", files, options);
+  writeFile(root, "plans/.gitkeep", "", files, options);
+  writeFile(root, ".sdd/memory/entries/.gitkeep", "", files, options);
   return policy;
 }
 
-function installClaude(root, source, policy, files, warnings) {
-  for (const id of agentIds(policy)) {
-    const body = fs.readFileSync(path.join(source, "harness", "agents", `${id}.md`), "utf8");
-    writeFile(root, `.claude/agents/${id}.md`, renderClaudeAgent(policy, id, body), files);
+function installClaude(root, source, policy, files, warnings, options = {}) {
+  for (const entry of mirrorEntries(source, policy, "claude")) {
+    writeFile(root, entry.path, entry.content, files, options);
   }
-  for (const id of Object.keys(policy.commands)) {
-    const raw = fs.readFileSync(path.join(source, "harness", "commands", `${id}.md`), "utf8");
-    const { body } = splitFrontmatter(raw);
-    writeFile(root, `.claude/commands/${id}.md`, renderClaudeCommand(policy, id, policy.commands[id], body), files);
-  }
-  for (const id of fs.readdirSync(path.join(source, "harness", "skills"))) {
-    const skill = path.join(source, "harness", "skills", id, "SKILL.md");
-    if (fs.existsSync(skill)) copyFile(skill, root, `.claude/skills/${id}/SKILL.md`, files);
-  }
-  copyFile(path.join(source, "adapters", "claude", "hooks", "sdd-hook.mjs"), root, ".claude/hooks/sdd-hook.mjs", files);
-  mergeClaudeSettings(root, renderClaudeSettings(policy), files);
+  copyFile(
+    path.join(source, "adapters", "claude", "hooks", "sdd-hook.mjs"),
+    root,
+    ".claude/hooks/sdd-hook.mjs",
+    files,
+    options,
+  );
+  mergeClaudeSettings(root, renderClaudeSettings(policy), files, options);
   warnings.push("Claude Code: run `claude` once and accept the project hooks when prompted.");
 }
 
-function installOpencode(root, source, policy, files, warnings) {
-  for (const id of agentIds(policy)) {
-    const body = fs.readFileSync(path.join(source, "harness", "agents", `${id}.md`), "utf8");
-    writeFile(root, `.opencode/agents/${id}.md`, renderOpencodeAgent(policy, id, body), files);
+function installOpencode(root, source, policy, files, warnings, options = {}) {
+  for (const entry of mirrorEntries(source, policy, "opencode")) {
+    writeFile(root, entry.path, entry.content, files, options);
   }
-  for (const id of Object.keys(policy.commands)) {
-    const raw = fs.readFileSync(path.join(source, "harness", "commands", `${id}.md`), "utf8");
-    const { body } = splitFrontmatter(raw);
-    writeFile(root, `.opencode/commands/${id}.md`, renderOpencodeCommand(policy, id, policy.commands[id], body), files);
-  }
-  for (const id of fs.readdirSync(path.join(source, "harness", "skills"))) {
-    const skill = path.join(source, "harness", "skills", id, "SKILL.md");
-    if (fs.existsSync(skill)) copyFile(skill, root, `.opencode/skills/${id}/SKILL.md`, files);
-  }
-  copyFile(path.join(source, "adapters", "opencode", "plugins", "sdd-harness.js"), root, ".opencode/plugins/sdd-harness.js", files);
-  mergeOpencodeConfig(root, renderOpencodeConfig(policy), files);
+  copyFile(
+    path.join(source, "adapters", "opencode", "plugins", "sdd-harness.js"),
+    root,
+    ".opencode/plugins/sdd-harness.js",
+    files,
+    options,
+  );
+  mergeOpencodeConfig(root, renderOpencodeConfig(policy), files, options);
   warnings.push("OpenCode: restart the server after installing so the plugin and agents are discovered.");
 }
 
@@ -252,11 +284,15 @@ export function install({ target, source, engines = ["claude", "opencode"], forc
   const sourceRoot = path.resolve(source ?? process.cwd());
   const warnings = [];
   const files = [];
-  const policy = installShared(root, sourceRoot, files);
+  const previous = readManifest(path.join(root, ".sdd", "manifest.json"));
+  const hashes = {};
+  const skipped = [];
+  const options = { previousHashes: previous.hashes, hashes, skipped, force };
+  const policy = installShared(root, sourceRoot, files, options);
   const selected = new Set(engines);
-  if (selected.has("claude")) installClaude(root, sourceRoot, policy, files, warnings);
-  if (selected.has("opencode")) installOpencode(root, sourceRoot, policy, files, warnings);
-  installGitHook(root, sourceRoot, files, warnings);
+  if (selected.has("claude")) installClaude(root, sourceRoot, policy, files, warnings, options);
+  if (selected.has("opencode")) installOpencode(root, sourceRoot, policy, files, warnings, options);
+  installGitHook(root, sourceRoot, files, warnings, options);
   if (updateGitignore(root)) files.push(".gitignore");
   const manifest = {
     name: policy.name,
@@ -264,9 +300,17 @@ export function install({ target, source, engines = ["claude", "opencode"], forc
     engines: [...selected],
     installedAt: new Date().toISOString(),
     files,
+    hashes,
+    skipped,
   };
-  writeFile(root, ".sdd/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, files);
-  return { root, engines: [...selected], files, warnings };
+  writeFile(root, ".sdd/manifest.json", `${JSON.stringify(manifest, null, 2)}\n`, files, {
+    ...options,
+    protect: false,
+  });
+  for (const item of skipped) {
+    warnings.push(`${item.path} skipped (${item.reason}); use --force to replace it.`);
+  }
+  return { root, engines: [...selected], files, warnings, skipped };
 }
 
 export function uninstall({ target }) {
@@ -276,10 +320,19 @@ export function uninstall({ target }) {
     throw new Error("No .sdd/manifest.json found; nothing to uninstall.");
   }
   const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+  const merged = new Set([
+    ".gitignore",
+    ".claude/settings.json",
+    ".opencode/opencode.json",
+    ".opencode/opencode.jsonc",
+  ]);
   for (const rel of manifest.files ?? []) {
-    if (rel === ".gitignore") continue;
+    if (merged.has(rel)) continue;
     const file = path.join(root, rel);
-    if (fs.existsSync(file)) fs.rmSync(file, { force: true });
+    if (!fs.existsSync(file)) continue;
+    const expected = manifest.hashes?.[rel];
+    if (expected && sha256(fs.readFileSync(file, "utf8")) !== expected) continue;
+    fs.rmSync(file, { force: true });
   }
   const settings = path.join(root, ".claude", "settings.json");
   if (fs.existsSync(settings)) {

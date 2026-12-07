@@ -1,6 +1,10 @@
 ---
 name: sdd-archive
-description: Archive an approved change, freeze the spec, and write authoritative memory with traceable provenance.
+description: Use after a review PASS to archive the change, freeze the spec, and write authoritative memory with traceable provenance. Not for review, implementation, or provisional memory (see sdd-review, sdd-implement).
+metadata:
+  type: behavior
+  # 230: the archive and memory schemas are part of the behavior.
+  maxWords: 230
 ---
 
 # Archiving
@@ -11,7 +15,7 @@ description: Archive an approved change, freeze the spec, and write authoritativ
 - `specs/<feature>/spec.md` and `plans/<feature>/plan.md` exist.
 - No `.sdd/state/HALT`.
 
-If any precondition fails, stop and report `BLOCKED`.
+Otherwise stop and report `BLOCKED`.
 
 ## Archive entry
 
@@ -33,8 +37,6 @@ Write `specs/<feature>/archive/<change>.md`:
 ## Superseded
 - <prior entry path> — status: superseded
 ```
-
-Never delete a superseded entry.
 
 ## Freeze the spec
 
@@ -64,7 +66,7 @@ Write `.sdd/memory/entries/<feature>-<slug>.json` with:
 }
 ```
 
-The provenance hook validates `source_agent`, `confidence`, and the timestamp before the write. Only `sdd-archiver` may use `authoritative`.
+The provenance hook validates `source_agent`, `confidence`, and the timestamp. Only `sdd-archiver` may use `authoritative`.
 
 ## Do not
 
@@ -72,3 +74,12 @@ The provenance hook validates `source_agent`, `confidence`, and the timestamp be
 - Do not write source code or plans.
 - Do not archive on a FAIL.
 - Do not delete old memory; mark it `superseded`.
+
+## Before declaring done
+
+- [ ] The review gate is `PASS` and no HALT exists.
+- [ ] The archive entry records the change and its acceptance evidence.
+- [ ] The `.approved` marker exists and `spec.md` was not edited.
+- [ ] Exactly one authoritative entry matches the archived feature.
+
+If any item fails, fix it and re-run the whole list.

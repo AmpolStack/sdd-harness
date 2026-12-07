@@ -1,6 +1,8 @@
 ---
 name: sdd-plan
-description: Turn an approved spec into atomic, file-referenced tasks ordered for independent verification.
+description: Use after a spec is approved to turn its outcome into atomic, file-referenced tasks ordered for independent verification. Not for writing the spec, code, tests, review, or archive (see the phase skills).
+metadata:
+  type: reference
 ---
 
 # Planning
@@ -60,3 +62,14 @@ Choose the simplest implementation that satisfies the spec. Do not add a layer, 
 - Do not write source code.
 - Do not add tasks that are only "refactor" or "clean up" without an observable outcome.
 - Do not hide an architectural decision in a task; record it as an assumption or risk.
+
+## Before declaring done
+
+- [ ] Every task has one outcome and at least one file reference.
+- [ ] Every task maps to an acceptance step.
+- [ ] The order leaves the repository verifiable after each task.
+- [ ] The plan has at most 12 tasks; otherwise the spec was split.
+- [ ] Assumptions and risks capture every decision that changes implementation.
+- [ ] The spec was not edited.
+
+If any item fails, fix it and re-run the whole list.

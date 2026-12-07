@@ -86,8 +86,9 @@ Recorded on 2026-12-07, Windows 11, Node 24.14.1:
 
 | Check | Result |
 |---|---|
-| `node --test tests/*.test.mjs` | PASS, 26 tests |
-| `node bin/sdd-harness.mjs doctor` | PASS, RQ1–RQ9 + INSTALL |
+| `node --test tests/*.test.mjs` | PASS, 34 tests |
+| `node bin/sdd-harness.mjs doctor` | PASS, RQ1–RQ12 + INSTALL |
+| `navx add source` (navori 0.13.2) | PASS: 26 assets imported from the committed provider roots; `claude plugin validate` passed for agents, commands and skills |
 | OpenCode 2.4.5 live | PASS: plugin loaded, allowed write, `WRITE_SCOPE` denial, `BASH_DENIED` denial, audit trail written |
 | Claude Code 2.1.337 live | PASS: doctor, agent/command/skill validation, SessionStart + UserPromptSubmit hooks dispatched; model turn SKIP (not logged in) |
 

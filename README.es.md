@@ -31,12 +31,21 @@ Un agente puede ignorar una instrucción. No puede ignorar un hook `PreToolUse` 
 harness/policy.json          única fuente de verdad de permisos
 harness/agents|skills|commands
         |
-        +-- adapters/claude    -> .claude/{agents,skills,commands,hooks,settings.json}
-        +-- adapters/opencode  -> .opencode/{agents,skills,commands,plugins,opencode.json}
+        +-- .claude            assets self-hosted commiteados (navori los importa)
+        +-- .opencode          assets self-hosted commiteados
+        +-- adapters/claude    -> hooks + settings.json al instalar
+        +-- adapters/opencode  -> plugin + opencode.json al instalar
         +-- .sdd/runtime       -> motor determinista compartido (Node)
 ```
 
 `init --engine claude|opencode|both` elige el adaptador. Agregar Codex, Grok o Antigravity después significa escribir un adaptador; la política y sus invariantes no cambian.
+
+Las raíces de assets bajo `.claude/` y `.opencode/` se generan desde `harness/` y se commitean, así cualquier repositorio (o navori) las consume sin build. `doctor` falla si hay drift:
+
+```bash
+npm run render:self   # regenerar
+npm run check:self    # verificar; también cubierto por doctor (RQ12)
+```
 
 ## Inicio rápido
 
@@ -151,7 +160,7 @@ node .sdd/runtime/cli.mjs mode off   # sale del harness y restaura los permisos 
 | Fase | Pasa cuando |
 |---|---|
 | `post-specifier` | spec/delta existe, secciones no vacías, sin `<...>`, <= 8 tareas |
-| `post-planner` | plan existe, >= 2 tareas atómicas, cada una referencia un archivo |
+| `post-planner` | plan existe, al menos `gatekeeper.minPlanTasks` tareas (default 1), cada una referencia un archivo |
 | `post-implementer` | diff no vacío; cada archivo existe y está en el scope de código |
 | `post-test-runner` | evidencia de tests con todas las corridas en 0 |
 | `post-reviewer` | veredicto `PASS` |
@@ -180,6 +189,7 @@ node bin/sdd-harness.mjs doctor --permissions
 node bin/sdd-harness.mjs doctor --commands
 node bin/sdd-harness.mjs doctor --hooks
 node bin/sdd-harness.mjs doctor --guardrails
+node bin/sdd-harness.mjs doctor --assets
 node bin/sdd-harness.mjs doctor --json
 ```
 
@@ -194,6 +204,9 @@ node bin/sdd-harness.mjs doctor --json
 | RQ7 | Gatekeeper cubre todas las fases y escribe HALT |
 | RQ8 | Modo cacheado por sesión |
 | RQ9 | Specs aprobadas inmutables |
+| RQ10 | Skills cumplen el contrato portable de assets |
+| RQ11 | Agents declaran frontmatter y admission test |
+| RQ12 | Las raíces self-hosted coinciden con la fuente canónica |
 
 ## Estructura
 
@@ -206,16 +219,37 @@ sdd-harness/
 │  ├─ skills/                    procedimientos
 │  ├─ commands/                  commands canónicos
 │  └─ runtime/                   motor determinista compartido (sin dependencias)
+├─ .claude/                      assets de proveedor generados y commiteados
+├─ .opencode/                    assets de proveedor generados y commiteados
 ├─ adapters/
 │  ├─ claude/hooks/sdd-hook.mjs  entry point de hooks de Claude Code
 │  ├─ opencode/plugins/          plugin OpenCode V2 (compatibilidad V1)
 │  └─ git/pre-commit             guard de inmutabilidad independiente del motor
 ├─ scripts/
 │  ├─ live/                      verificación con CLIs reales (OpenCode, Claude Code)
-│  └─ export-navori.mjs          árbol importable por Navori
+│  └─ render-self.mjs            render/check de las raíces de proveedor
 ├─ tests/                        suites node:test
 └─ docs/                         arquitectura, permisos, flujos, adaptadores, pruebas live
 ```
+
+Los contratos de assets siguen las reglas de autoría de navori-x: cada skill
+tiene trigger de activación, límite "Not for" y `metadata.type` con tope de
+cuerpo; cada agent declara `model`, `effort`, `maxWords`, delegación acotada
+`Agent(...)` y una justificación de admisión. `doctor` aplica ambos contratos.
+
+## Relación con navori-x
+
+El modelo de permisos y la taxonomía de artefactos se inspiran en [navori-x](https://github.com/AmpolStack/navori-x), pero este repositorio es independiente: no modifica navori-x ni lo necesita en runtime.
+
+La capa de plugins de navori envuelve una herramienta externa, así que un flujo SDD doctrinal no califica como plugin. La integración es una **fuente externa**: navori lee las raíces commiteadas `.claude/` y `.opencode/` e importa skills, agents y commands.
+
+```bash
+navx add source github:AmpolStack/sdd-harness --yes --engine claude
+```
+
+Navori no registra hooks importados y no renderiza el plugin de OpenCode. Por eso la aplicación determinista viene de `sdd-harness init`, que agrega `.sdd/`, la capa de hooks y el plugin de OpenCode. Ambos métodos conviven: navori administra los assets; el instalador administra la aplicación.
+
+Ver [`docs/navori-integration.md`](./docs/navori-integration.md) para la importación verificada, los huecos exactos y por qué no es un plugin.
 
 ## Verificación en vivo
 
@@ -233,23 +267,9 @@ Verificado el 2026-12-07 (Windows 11, Node 24.14.1):
 |---|---|
 | OpenCode 2.4.5 | plugin cargado; write permitido, denegación `WRITE_SCOPE`, denegación `BASH_DENIED`, audit trail escrito |
 | Claude Code 2.1.337 | doctor + validación de agent/command/skill; hooks `SessionStart` y `UserPromptSubmit` despachados; turno de modelo omitido sin login |
+| Navori 0.13.2 | `navx add source` importó 26 assets (9 skills, 7 agents, 10 commands); los assets importados pasan `claude plugin validate` |
 
 Ver [`docs/live-testing.md`](./docs/live-testing.md) para prerequisitos y hallazgos, incluido el bug de `setup()` en OpenCode que encontró y corrigió la corrida live.
-
-## Relación con navori-x
-
-El modelo de permisos y la taxonomía de artefactos se inspiran en [navori-x](https://github.com/AmpolStack/navori-x), pero este repositorio es independiente: no modifica navori-x, no lo importa y no lo necesita en runtime.
-
-navori-x renderiza archivos por motor desde `engines` en `navori.config.json`. Este harness hace lo mismo desde `--engine`:
-
-- `claude` -> `.claude/agents`, `.claude/skills`, `.claude/commands`, `.claude/hooks`, `.claude/settings.json`.
-- `opencode` -> `.opencode/agents`, `.opencode/skills`, `.opencode/commands`, `.opencode/plugins`, `.opencode/opencode.json`.
-
-Una diferencia importa: el renderer de OpenCode de navori-x emite agents, skills y commands, pero no hooks. Por eso la aplicación determinista en OpenCode necesita el plugin que se incluye aquí (`.opencode/plugins/sdd-harness.js`). La elección de proveedor cambia la capa de hooks, no solo las rutas.
-
-Si un repositorio usa ambas herramientas, `navori render --apply` puede regenerar `.claude/settings.json`. Vuelve a ejecutar `sdd-harness init --engine claude` y `doctor` después; el harness detecta hooks faltantes. Nunca edita navori ni sus bloques administrados.
-
-Para la ruta verificada con `navx add source` y los huecos para un plugin de primera clase, ver [`docs/navori-integration.md`](./docs/navori-integration.md).
 
 ## Alcance y límites
 

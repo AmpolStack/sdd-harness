@@ -19,6 +19,8 @@ adapter        adapter                 hooks         plugin
 .claude/      .opencode/              .sdd/         .sdd/
 ```
 
+`.claude/` and `.opencode/` are rendered here and committed, so the same asset roots are both self-hosting and the source navori imports. Hooks, settings and the plugin are install-time only.
+
 The policy is the only place where an agent's read/write/shell/delegation/memory limits are declared. The runtime is the only place where a decision is made. The adapters translate an engine event into a runtime call and translate the decision back into the engine's format.
 
 Adding an engine means writing a new adapter, not a new permission matrix.
@@ -27,7 +29,7 @@ Adding an engine means writing a new adapter, not a new permission matrix.
 
 `harness/agents/<id>.md` contains only the system prompt body. The renderer adds engine-specific frontmatter from the policy:
 
-- Claude Code: `name`, `description`, `tools`, `model`, `skills`.
+- Claude Code: `name`, `description`, `tools` (including a scoped `Agent(...)`), `model`, `effort`, `maxWords`, `skills`.
 - OpenCode: `description`, `mode`, `steps`, `permissions`.
 
 `harness/commands/<name>.md` declares `agent`, `skill`, `usage` and the prompt template. The renderer binds the command to the engine's command mechanism:
@@ -35,7 +37,32 @@ Adding an engine means writing a new adapter, not a new permission matrix.
 - Claude Code: `context: fork`, `agent: <id>`, `disable-model-invocation: true`, `background: false`.
 - OpenCode: `agent: <id>`, `subagent: true|false`.
 
-`harness/skills/<id>/SKILL.md` is copied unchanged; it already follows the portable `SKILL.md` contract.
+`harness/skills/<id>/SKILL.md` is copied to both provider roots unchanged; it already follows the portable `SKILL.md` contract.
+
+## Portable asset contracts
+
+The asset rules follow navori-x's authoring contracts and are enforced twice: by `doctor` (RQ10, RQ11) and by the test suite.
+
+| Asset | Contract |
+|---|---|
+| Skill | `name` equals the directory; `description` <= 500 chars with an activation trigger and a "Not for" boundary; `metadata.type` is `behavior` (<= 200 words), `reference` (<= 500) or `tool` (<= 300); a higher `maxWords` needs a comment reason; the body ends with a checklist and a re-run loop. |
+| Agent | `name`, `description` (<= 340 chars, trigger + "Not for"), least-privilege `tools`, scoped `Agent(target, ...)` only, `model`, `effort`, `maxWords`; the policy declares an admission `guarantee`, `signal` and `retireWhen`. |
+
+`harness/runtime/assets.mjs` holds the checks; `harness/runtime/mirror.mjs` renders `harness/` into `.claude/` and `.opencode/`. `doctor` RQ12 fails when the committed roots drift.
+
+### Agent admission
+
+Every agent states why it exists and when it should be retired. `doctor` rejects an agent that omits any field.
+
+| Agent | Guarantee | Signal | Retire when |
+|---|---|---|---|
+| `orchestrator-dev` | quality | Every phase leaves a Gatekeeper artifact and no orchestrator write reaches the diff. | A single main-thread flow keeps the same gate pass rate with fewer tokens over 30 days. |
+| `sdd-specifier` | quality | Every spec passes post-specifier without placeholders and a human can run its acceptance script. | The orchestrator drafts specs that pass the same gate without a cold start over 30 days. |
+| `sdd-planner` | quality | Every plan passes post-planner and maps each task to an acceptance step. | The orchestrator produces plans that pass the same gate without a cold start over 30 days. |
+| `sdd-implementer` | quality | Every change stays inside the task scope and ships a fresh executable check. | Inline implementation keeps the same scope-violation and test-pass rates over 30 days. |
+| `sdd-test-runner` | quality | Every test run is recorded with its command and exit code; no writer touches the test. | Implementer-run evidence keeps the same false-pass rate over 30 days. |
+| `sdd-reviewer` | quality | Every verdict cites `file:line` evidence and the post-reviewer gate rejects a bare PASS. | The orchestrator's self-review keeps the same escaped-defect rate over 30 days. |
+| `sdd-archiver` | quality | Every archive has a PASS gate, an `.approved` marker and one matching authoritative entry. | The orchestrator archives with the same provenance pass rate over 30 days. |
 
 ## Deterministic decision path
 
