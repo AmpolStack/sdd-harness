@@ -79,15 +79,47 @@ function checkDelta(text) {
   return pass([{ check: "delta sections", status: "PASS" }]);
 }
 
-function checkPlan(text) {
-  if (!/^##\s+Tasks\s*$/im.test(text)) return fail("GATE_PLAN_TASKS", "plan is missing ## Tasks");
-  const taskLines = text
+function hasFileReference(line) {
+  if (/`[^`]+`/.test(line)) return true;
+  if (/\b[\w.-]+\/[\w./-]+/.test(line)) return true;
+  if (
+    /\b[\w.-]+\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|mdx|py|go|rs|java|kt|kts|cs|rb|php|sql|yml|yaml|toml|sh|ps1|css|scss|html|xml|gradle|lock)\b/i.test(
+      line,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Tasks accepted by the Gatekeeper. The planner may use a checkbox, a plain
+ * bullet, or a numbered list. The task section is the only place inspected, so
+ * bullets under Assumptions or Risks cannot masquerade as tasks.
+ */
+function planTasks(text) {
+  return section(text, "tasks")
     .split(/\r?\n/)
-    .filter((line) => /^\s*-\s*\[[ xX]\]\s+T?\d+\b/.test(line));
-  if (taskLines.length < 2) return fail("GATE_PLAN_ATOMIC", "plan needs at least two atomic tasks");
-  const withoutPath = taskLines.filter((line) => !/`[^`]+`|\//.test(line));
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .filter((line) => {
+      if (/^[-*]\s*\[[ xX]\]\s+\S/.test(line)) return true;
+      if (/^[-*]\s+(?:T\d+|\d+[.)])\s+\S/.test(line)) return true;
+      if (/^\d+[.)]\s+\S/.test(line)) return true;
+      return false;
+    });
+}
+
+function checkPlan(text, policy) {
+  if (!/^##\s+Tasks\s*$/im.test(text)) return fail("GATE_PLAN_TASKS", "plan is missing ## Tasks");
+  const minimum = Number(policy?.gatekeeper?.minPlanTasks ?? 1);
+  const taskLines = planTasks(text);
+  if (taskLines.length < minimum) {
+    return fail("GATE_PLAN_ATOMIC", `plan needs at least ${minimum} atomic task(s)`);
+  }
+  const withoutPath = taskLines.filter((line) => !hasFileReference(line));
   if (withoutPath.length > 0) {
-    return fail("GATE_PLAN_FILES", `plan task without a file reference: ${withoutPath[0].trim()}`);
+    return fail("GATE_PLAN_FILES", `plan task without a file reference: ${withoutPath[0]}`);
   }
   return pass([{ check: "plan tasks", status: "PASS", count: taskLines.length }]);
 }
@@ -143,17 +175,28 @@ function checkImplementation(root, policy) {
 
   const roots = sourceRoots(policy);
   const memory = policy.paths?.memory ?? ".sdd/memory/entries";
-  const ignored = /^(?:\.claude(?:\/|$)|\.opencode(?:\/|$)|\.git(?:\/|$)|\.githooks(?:\/|$)|\.gitignore$|\.sdd(?:\/|$)|specs(?:\/|$)|plans(?:\/|$))/;
-  const relevant = files.filter((file) => !ignored.test(file.path));
+  const ignored =
+    policy.gatekeeper?.ignoredChangePaths ?? [
+      ".claude/**",
+      ".opencode/**",
+      ".git/**",
+      ".githooks/**",
+      ".gitignore",
+      ".sdd/**",
+      "specs/**",
+      "plans/**",
+    ];
+  const allowed = [...roots, ...(policy.gatekeeper?.allowedChangePaths ?? [])];
+  const relevant = files.filter((file) => !matchesAny(ignored, file.path));
   if (relevant.length === 0) return fail("GATE_IMPL_EMPTY", "no source files changed");
 
   for (const file of relevant) {
-    const inSource = matchesAny(roots, file.path) || (file.path.startsWith(`${memory}/`) && file.path.endsWith(".json"));
+    const inSource = matchesAny(allowed, file.path) || (file.path.startsWith(`${memory}/`) && file.path.endsWith(".json"));
     if (!inSource) {
       return fail(
         "GATE_IMPL_SCOPE",
-        `changed file outside source scope: ${file.path}`,
-        "Revert the out-of-scope file or extend the plan and policy explicitly.",
+        `changed file outside the implementation scope: ${file.path}`,
+        `Allowed: ${allowed.join(", ")}. Add the path to gatekeeper.allowedChangePaths for review tolerance; add it to the agent write scope only if the implementer must produce it.`,
       );
     }
     if (!file.status.includes("D") && !fs.existsSync(path.join(root, file.path))) {
@@ -183,6 +226,14 @@ function checkReview(root, policy, feature) {
   if (value.verdict !== "PASS") {
     return fail("GATE_REVIEW_FAIL", `reviewer verdict: ${value.verdict ?? "unknown"}`);
   }
+  const message = String(value.message ?? "");
+  if (!/(?:^|\n)\s*(?:findings|evidence)\s*:/i.test(message)) {
+    return fail(
+      "GATE_REVIEW_EVIDENCE",
+      "review PASS has no findings or evidence section",
+      "The reviewer must include `findings:` and `evidence:` so the verdict is auditable.",
+    );
+  }
   return pass([{ check: "review verdict", status: "PASS" }]);
 }
 
@@ -202,9 +253,13 @@ function checkArchive(root, policy, feature) {
     : [];
   const authoritative = entries
     .map((name) => readJson(path.join(memoryRoot, name), null))
-    .filter((entry) => entry?.confidence === "authoritative" && (entry.feature === feature || entry.feature === null));
+    .filter((entry) => entry?.confidence === "authoritative" && entry.feature === feature);
   if (authoritative.length === 0) {
-    return fail("GATE_MEMORY_MISSING", "no authoritative memory entry references this feature");
+    return fail(
+      "GATE_MEMORY_MISSING",
+      `no authoritative memory entry references feature ${feature}`,
+      "Write an authoritative entry with feature set to the archived feature; null is not accepted for a feature archive.",
+    );
   }
   return pass([{ check: "archive", status: "PASS", entries: archives.length }]);
 }
@@ -262,7 +317,7 @@ export function runGate({ root, policy, phase, feature, message }) {
     else result = fail("GATE_SPEC_MISSING", `neither spec.md nor delta.md exists for ${feature}`);
   } else if (phase === "post-planner") {
     const planText = readText(path.join(root, plans, feature, "plan.md"));
-    result = planText ? checkPlan(planText) : fail("GATE_PLAN_MISSING", `plans/${feature}/plan.md is missing`);
+    result = planText ? checkPlan(planText, policy) : fail("GATE_PLAN_MISSING", `plans/${feature}/plan.md is missing`);
   } else if (phase === "post-implementer") {
     result = checkImplementation(root, policy);
   } else if (phase === "post-test-runner") {

@@ -29,6 +29,9 @@ description: Review a change against its spec and emit an independent PASS or FA
 - The test evidence is fresh and green.
 - No critical/high finding remains.
 
+The message must include a `findings:` or `evidence:` section. A bare
+`VERDICT: PASS` is rejected by `post-reviewer` with `GATE_REVIEW_EVIDENCE`.
+
 Otherwise `FAIL` with the minimal fix direction. Do not write code.
 
 ## Immutability

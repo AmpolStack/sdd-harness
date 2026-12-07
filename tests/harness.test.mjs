@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { loadPolicy } from "../harness/runtime/policy.mjs";
 import { runGate, recordTestEvidence, recordReview } from "../harness/runtime/gatekeeper.mjs";
@@ -55,6 +56,37 @@ test("post-planner requires atomic file-referenced tasks", () => {
   const plan = path.join(repo, "plans", "payments", "plan.md");
   fs.writeFileSync(plan, "# Plan\n\n## Tasks\n- [ ] T1 — add charge — files: `src/payments/charge.ts`\n- [ ] T2 — add test — files: `src/payments/charge.test.ts`\n");
   assert.equal(runGate({ root: repo, policy, phase: "post-planner", feature: "payments" }).status, "PASS");
+
+  fs.writeFileSync(plan, "# Plan\n\n## Tasks\n1. Add charge — files: src/payments/charge.ts\n");
+  assert.equal(runGate({ root: repo, policy, phase: "post-planner", feature: "payments" }).status, "PASS");
+
+  fs.writeFileSync(plan, "# Plan\n\n## Tasks\n1. Add charge without a file reference\n");
+  const missing = runGate({ root: repo, policy, phase: "post-planner", feature: "payments" });
+  assert.equal(missing.status, "FAIL");
+  assert.equal(missing.code, "GATE_PLAN_FILES");
+
+  const strict = { ...policy, gatekeeper: { ...policy.gatekeeper, minPlanTasks: 2 } };
+  fs.writeFileSync(plan, "# Plan\n\n## Tasks\n- [ ] T1 — add charge — files: `src/payments/charge.ts`\n");
+  assert.equal(runGate({ root: repo, policy: strict, phase: "post-planner", feature: "payments" }).code, "GATE_PLAN_ATOMIC");
+});
+
+test("post-implementer allows declared non-source changes", () => {
+  const repo = tempRepo();
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  fs.writeFileSync(path.join(repo, "package.json"), "{}\n");
+  fs.mkdirSync(path.join(repo, "migrations"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "migrations", "001-invoice.sql"), "select 1;\n");
+  fs.mkdirSync(path.join(repo, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "docs", "payments.md"), "# Payments\n");
+  fs.writeFileSync(path.join(repo, "README.md"), "# Test\n");
+  fs.writeFileSync(path.join(repo, "src", "payments", "charge.ts"), "export const charge = 1;\n");
+  assert.equal(runGate({ root: repo, policy, phase: "post-implementer", feature: "payments" }).status, "PASS");
+
+  fs.mkdirSync(path.join(repo, "scripts"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "scripts", "deploy.sh"), "echo no\n");
+  const outside = runGate({ root: repo, policy, phase: "post-implementer", feature: "payments" });
+  assert.equal(outside.status, "FAIL");
+  assert.equal(outside.code, "GATE_IMPL_SCOPE");
 });
 
 test("test and review gates read harness-owned evidence", () => {
@@ -64,6 +96,11 @@ test("test and review gates read harness-owned evidence", () => {
 
   recordReview({ root: repo, policy, feature: "payments", agentId: "sdd-reviewer", message: "VERDICT: PASS\nfindings: none" });
   assert.equal(runGate({ root: repo, policy, phase: "post-reviewer", feature: "payments" }).status, "PASS");
+
+  recordReview({ root: repo, policy, feature: "payments", agentId: "sdd-reviewer", message: "VERDICT: PASS" });
+  const bare = runGate({ root: repo, policy, phase: "post-reviewer", feature: "payments" });
+  assert.equal(bare.status, "FAIL");
+  assert.equal(bare.code, "GATE_REVIEW_EVIDENCE");
 });
 
 test("post-archiver requires archive, marker and authoritative memory", () => {
@@ -85,6 +122,23 @@ test("post-archiver requires archive, marker and authoritative memory", () => {
     }),
   );
   assert.equal(runGate({ root: repo, policy, phase: "post-archiver", feature: "payments" }).status, "PASS");
+
+  fs.writeFileSync(
+    path.join(repo, ".sdd", "memory", "entries", "payments-decision.json"),
+    JSON.stringify({
+      title: "Decision",
+      topic: "payments/decision",
+      feature: null,
+      source_agent: "sdd-archiver",
+      confidence: "authoritative",
+      status: "active",
+      timestamp: new Date().toISOString(),
+      body: "Global decision only.",
+    }),
+  );
+  const wrongFeature = runGate({ root: repo, policy, phase: "post-archiver", feature: "payments" });
+  assert.equal(wrongFeature.status, "FAIL");
+  assert.equal(wrongFeature.code, "GATE_MEMORY_MISSING");
 });
 
 test("doctor passes on the harness source", () => {
@@ -110,6 +164,12 @@ test("command binds to its agent", () => {
   assert.match(command, /agent: sdd-implementer/);
   assert.match(command, /context: fork/);
   assert.match(command, /disable-model-invocation: true/);
+
+  for (const id of ["sdd-plan", "sdd-apply", "sdd-test", "sdd-verify", "sdd-archive", "quick-propose", "quick-apply", "quick-archive"]) {
+    const rendered = renderClaudeCommand(policy, id, policy.commands[id], body);
+    assert.match(rendered, /context: fork/, id);
+    assert.match(rendered, new RegExp(`agent: ${policy.commands[id].agent}`), id);
+  }
 
   const orchestrator = renderClaudeCommand(policy, "sdd-new", policy.commands["sdd-new"], body);
   assert.doesNotMatch(orchestrator, /context: fork/);

@@ -257,7 +257,8 @@ Para la ruta verificada con `navx add source` y los huecos para un plugin de pri
 - Los commands de fase de Claude Code usan `context: fork`; los commands del orquestador corren en la sesión principal para poder hacer la pregunta interactiva. En ambos casos la capa de hooks sigue siendo la autoridad aunque el fork herede un pool de tools más amplio.
 - La integración con OpenCode apunta a la API de plugins V2 (`ctx.tool.hook`). La forma V1 `server()` se incluye como compatibilidad best-effort.
 - Si `navori render --apply` regenera `.claude/settings.json` en un repositorio que también usa [navori](https://github.com/AmpolStack/navori-x), vuelve a ejecutar `sdd-harness init --engine claude` y valida con `doctor`. El harness no modifica navori.
-- El scope de código por defecto es `src/**`. Cambia `paths.sourceRoots` en `.sdd/policy.json` para `apps/`, `packages/`, monorepos o un servicio concreto.
+- El scope de código por defecto es `src/**`. Cambia `paths.sourceRoots` en `.sdd/policy.json` para `apps/`, `packages/`, monorepos o un servicio concreto. Los cambios legítimos fuera del código (manifiestos de dependencias, lockfiles, migraciones, CI, docs) se declaran en `gatekeeper.allowedChangePaths`.
+- El Gatekeeper del plan acepta tareas con checkbox, bullet o lista numerada; el mínimo es `gatekeeper.minPlanTasks` (default 1).
 
 ## Desarrollo
 

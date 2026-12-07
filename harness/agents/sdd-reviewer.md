@@ -36,4 +36,4 @@ evidence:
 - <command/source reviewed>
 ```
 
-The first line must be the verdict. The harness reads it to record the review gate.
+The first line must be the verdict. The harness reads it to record the review gate. The message must also contain a `findings:` or `evidence:` section; a bare verdict fails `post-reviewer`.

@@ -43,10 +43,16 @@ The `post-save-provenance` hook rejects a write above the agent's maximum.
 }
 ```
 
+`feature` is required. Use `null` only for a decision that is genuinely global;
+an archive entry must reference the exact feature it closes.
+
 ## Rules
 
+- `sdd-implementer` writes `provisional` only.
+- `sdd-archiver` writes `authoritative` only.
 - Never delete an entry. Mark it `status: superseded`.
 - A provisional entry can be promoted only by `sdd-archiver` writing a new authoritative entry that references it.
 - A contradiction with code is resolved in favor of the code; report it instead of saving the contradiction.
 - Every save is audited at `.sdd/state/memory-audit.jsonl` by the post-tool hook.
 - The journal at `.sdd/journal.md` is ephemeral; promote what matters and let the rest go.
+- `post-archiver` only accepts an authoritative entry whose `feature` matches the archived feature.

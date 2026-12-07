@@ -99,7 +99,9 @@ export default {
 
     const deny = (code, reason, advice = "") => {
       const error = new Error(`[${code}] ${reason}${advice ? `. ${advice}` : ""}`);
+      error.name = `SddHarness:${code}`;
       error.code = code;
+      error.sdd = { code, reason, advice };
       throw error;
     };
 
@@ -289,7 +291,9 @@ export default {
         });
         if (decision.decision === "deny") {
           const error = new Error(`[${decision.code}] ${decision.reason}. ${decision.advice}`);
+          error.name = `SddHarness:${decision.code}`;
           error.code = decision.code;
+          error.sdd = { code: decision.code, reason: decision.reason, advice: decision.advice };
           throw error;
         }
       },

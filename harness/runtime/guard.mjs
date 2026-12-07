@@ -58,6 +58,12 @@ function entryError(entry) {
       return `memory entry is missing a non-empty ${field}`;
     }
   }
+  if (!Object.prototype.hasOwnProperty.call(entry, "feature")) {
+    return "memory entry is missing feature (use null only for a global decision)";
+  }
+  if (entry.feature !== null && typeof entry.feature !== "string") {
+    return "memory entry feature must be a string or null";
+  }
   if (!["provisional", "authoritative"].includes(entry.confidence)) {
     return `invalid confidence: ${entry.confidence}`;
   }
@@ -102,6 +108,13 @@ export function evaluateMemoryWrite({ policy, agentId, content }) {
       "MEMORY_CONFIDENCE",
       `${agentId} cannot write confidence: authoritative`,
       "Only sdd-archiver can promote authoritative memory.",
+    );
+  }
+  if (agentId === "sdd-archiver" && entry.confidence !== "authoritative") {
+    return deny(
+      "MEMORY_CONFIDENCE",
+      "sdd-archiver writes authoritative memory only",
+      "Promote the decision as authoritative; provisional entries belong to sdd-implementer.",
     );
   }
   if (entry.confidence === "provisional" && !["provisional", "authoritative"].includes(maximum)) {

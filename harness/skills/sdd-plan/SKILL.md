@@ -28,6 +28,20 @@ description: Turn an approved spec into atomic, file-referenced tasks ordered fo
 - <risk> — <mitigation>
 ```
 
+## Format accepted by the Gatekeeper
+
+Inside `## Tasks`, any of these forms is a task:
+
+```md
+- [ ] T1 — outcome — files: `src/path.ts`
+- [ ] 1. outcome — files: `src/path.ts`
+- T1 — outcome — files: `src/path.ts`
+1. outcome — files: `src/path.ts`
+```
+
+Every task must name a file (a backtick path, a path with `/`, or a file with
+an extension). The minimum is `gatekeeper.minPlanTasks` (default: 1).
+
 ## Rules
 
 1. Every task has one outcome and at least one file reference.

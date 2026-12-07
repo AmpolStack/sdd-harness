@@ -16,10 +16,10 @@ The Gatekeeper is deterministic code in `.sdd/runtime/gatekeeper.mjs`. It runs a
 |---|---|
 | `post-specifier` | `spec.md` exists; required headings are present and non-empty; no `<...>` placeholders; task count <= 8 |
 | `post-planner` | `plan.md` exists; at least two atomic tasks; every task references a path |
-| `post-implementer` | the diff is non-empty; every changed file exists and is inside `sourceRoots` |
+| `post-implementer` | the diff is non-empty; every changed file exists and is inside `sourceRoots` or a declared `gatekeeper.allowedChangePaths` entry |
 | `post-test-runner` | `.sdd/state/gate/<feature>/tests.json` exists; at least one run; all exit codes are 0 |
-| `post-reviewer` | `.sdd/state/gate/<feature>/review.json` has `verdict: PASS` |
-| `post-archiver` | archive file exists; `.approved` marker exists; an authoritative memory entry references the feature |
+| `post-reviewer` | `.sdd/state/gate/<feature>/review.json` has `verdict: PASS` and the message includes `findings:` or `evidence:` |
+| `post-archiver` | archive file exists; `.approved` marker exists; an authoritative memory entry has `feature` equal to the archived feature |
 
 ## Run manually
 
@@ -36,8 +36,8 @@ Output is a compact JSON verdict on stdout. Exit code 0 means PASS; 1 means FAIL
   "code": "GATE_POST_IMPLEMENTER",
   "phase": "post-implementer",
   "feature": "payments",
-  "reason": "changed file outside source scope: scripts/deploy.sh",
-  "advice": "revert the out-of-scope file or add the scope to the plan",
+  "reason": "changed file outside the implementation scope: scripts/deploy.sh",
+  "advice": "revert the out-of-scope file or add it to gatekeeper.allowedChangePaths",
   "at": "2026-12-06T00:00:00.000Z"
 }
 ```

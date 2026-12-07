@@ -132,6 +132,13 @@ export function runDoctor({ root, policy, target = root }) {
       if (missing.length > 0) return `missing phases: ${missing.join(", ")}`;
       if (!policy.gatekeeper?.haltFile) return "gatekeeper.haltFile is missing";
       if (!policy.gatekeeper?.stateDir) return "gatekeeper.stateDir is missing";
+      if (!Number.isInteger(policy.gatekeeper?.minPlanTasks) || policy.gatekeeper.minPlanTasks < 1) {
+        return "gatekeeper.minPlanTasks must be a positive integer";
+      }
+      for (const key of ["allowedChangePaths", "ignoredChangePaths"]) {
+        if (!Array.isArray(policy.gatekeeper?.[key])) return `gatekeeper.${key} must be an array`;
+        if (policy.gatekeeper[key].includes("*")) return `gatekeeper.${key} cannot contain a bare *`;
+      }
       return true;
     }),
   );

@@ -144,9 +144,10 @@ task and is aborted by the cleanup function. Awaiting the event loop inside
 `setup()` stalls OpenCode before the first model call — a bug caught by the
 live suite and covered by a regression test.
 
-OpenCode wraps a thrown plugin error as `error.type: "unknown"`. The stable
-guard code is the bracketed prefix in the message (`[WRITE_SCOPE]`,
-`[BASH_DENIED]`). Consumers should key on that code.
+OpenCode wraps a thrown plugin error as `error.type: "unknown"`. The plugin sets
+`error.name = "SddHarness:<CODE>"`, `error.code = "<CODE>"` and keeps the
+bracketed prefix in the message (`[WRITE_SCOPE]`, `[BASH_DENIED]`). Consumers
+should key on `error.code` or that prefix, not on `error.type`.
 
 The V1 `server()` object is also exported as a compatibility path.
 

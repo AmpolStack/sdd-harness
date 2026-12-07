@@ -106,8 +106,8 @@ The child never receives the orchestrator's authority. Its writes are checked ag
 post-implementer FAIL
   code: GATE_IMPL_SCOPE
   feature: payments
-  reason: changed file outside source scope: scripts/deploy.sh
-  advice: revert the out-of-scope file or extend the plan and policy explicitly
+  reason: changed file outside the implementation scope: scripts/deploy.sh
+  advice: revert the out-of-scope file or add it to gatekeeper.allowedChangePaths
 
 .sdd/state/HALT written
   -> next Agent delegation denied with [GATE_IMPL_SCOPE]

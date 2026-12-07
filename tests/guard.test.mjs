@@ -182,6 +182,38 @@ test("memory confidence and provenance are enforced", () => {
   });
   assert.equal(forged.decision, "deny");
   assert.equal(forged.code, "MEMORY_PROVENANCE");
+
+  const missingFeature = evaluateWrite({
+    policy,
+    root: repo,
+    agentId: "sdd-archiver",
+    filePath: memory,
+    content: JSON.stringify({
+      title: base.title,
+      topic: base.topic,
+      source_agent: "sdd-archiver",
+      confidence: "authoritative",
+      status: "active",
+      timestamp: base.timestamp,
+      body: base.body,
+    }),
+    tool: "Write",
+    session: { active: true },
+  });
+  assert.equal(missingFeature.decision, "deny");
+  assert.equal(missingFeature.code, "MEMORY_SCHEMA");
+
+  const archiverProvisional = evaluateWrite({
+    policy,
+    root: repo,
+    agentId: "sdd-archiver",
+    filePath: memory,
+    content: JSON.stringify({ ...base, source_agent: "sdd-archiver", confidence: "provisional" }),
+    tool: "Write",
+    session: { active: true },
+  });
+  assert.equal(archiverProvisional.decision, "deny");
+  assert.equal(archiverProvisional.code, "MEMORY_CONFIDENCE");
 });
 
 test("bash allowlist blocks compound and destructive commands", () => {

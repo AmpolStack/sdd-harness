@@ -86,7 +86,7 @@ Recorded on 2026-12-07, Windows 11, Node 24.14.1:
 
 | Check | Result |
 |---|---|
-| `node --test tests/*.test.mjs` | PASS, 25 tests |
+| `node --test tests/*.test.mjs` | PASS, 26 tests |
 | `node bin/sdd-harness.mjs doctor` | PASS, RQ1–RQ9 + INSTALL |
 | OpenCode 2.4.5 live | PASS: plugin loaded, allowed write, `WRITE_SCOPE` denial, `BASH_DENIED` denial, audit trail written |
 | Claude Code 2.1.337 live | PASS: doctor, agent/command/skill validation, SessionStart + UserPromptSubmit hooks dispatched; model turn SKIP (not logged in) |
@@ -97,9 +97,10 @@ Recorded on 2026-12-07, Windows 11, Node 24.14.1:
   `setup()`. OpenCode waits for `setup()` to resolve, so every session stalled
   before the first model call. The loop now runs in the background and the
   setup returns immediately. A regression test covers this.
-- OpenCode wraps a thrown plugin error as `error.type: "unknown"`. The stable
-  guard code is in the message (`[WRITE_SCOPE]`, `[BASH_DENIED]`). Consumers
-  should key on the bracketed code, not on `error.type`.
+- OpenCode wraps a thrown plugin error as `error.type: "unknown"`. The thrown
+  error carries `name` and `code` (`SddHarness:WRITE_SCOPE`, `code: "WRITE_SCOPE"`),
+  and the stable code is also in the message (`[WRITE_SCOPE]`). Consumers should
+  key on the bracketed code or `error.code`, not on `error.type`.
 - The shell guard rejects compound commands, including read-only pipelines such
   as `Get-ChildItem | Select-Object`. This is intentional for the allowlist, but
   it means an agent must use the `read`/`glob` tools for discovery on

@@ -71,7 +71,7 @@ test("OpenCode plugin registers hooks and enforces the same policy", async () =>
   const outside = path.join(repo, "scripts", "deploy.sh");
   await assert.rejects(
     () => before({ tool: "write", input: { filePath: outside, content: "x" }, sessionID: "s1" }),
-    /WRITE_SCOPE/,
+    (error) => error.code === "WRITE_SCOPE" && /WRITE_SCOPE/.test(error.message),
   );
 
   await assert.rejects(

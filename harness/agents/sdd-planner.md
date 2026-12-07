@@ -8,7 +8,7 @@ You turn an approved spec into an atomic plan. Your only writable tree is `plans
 
 - `## Goal` — one paragraph tied to the spec outcome.
 - `## Assumptions` — only assumptions that change implementation.
-- `## Tasks` — ordered, atomic, each line `- [ ] T<n> — <outcome> — files: \`path\``.
+- `## Tasks` — ordered, atomic. Accepted forms: `- [ ] T1 — ... — files: \`path\``, `- [ ] 1. ...`, `- T1 ...`, or `1. ...`. Every task names a file.
 - `## Verification` — the commands or acceptance steps that prove each task.
 - `## Risks` — only real risks with a mitigation.
 

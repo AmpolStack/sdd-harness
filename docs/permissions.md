@@ -67,6 +67,25 @@ The runtime also issues a grant at `SubagentStart` with the child's static scope
 
 The pre-write hook validates the complete JSON entry. The post-write hook records `source_agent`, `confidence`, `status` and path in the audit log.
 
+## Gatekeeper implementation scope
+
+`post-implementer` validates the actual git diff. It accepts:
+
+1. `paths.sourceRoots` (default `src/**`);
+2. `gatekeeper.allowedChangePaths` for legitimate non-source changes such as
+   dependency manifests, lockfiles, migrations, CI and docs;
+3. provisional memory entries under `.sdd/memory/entries/**`.
+
+Everything else fails with `GATE_IMPL_SCOPE`. Paths under `gatekeeper.ignoredChangePaths`
+(`specs/**`, `plans/**`, `.sdd/**`, engine folders, `.gitignore`) are not part of
+the implementation diff. Add a path to `allowedChangePaths` only when the plan
+explicitly includes it.
+
+`allowedChangePaths` is review tolerance, **not** a write grant. If the
+implementer must create the file, also add the path to that agent's `write`
+scope in the policy. The Gatekeeper and the write guard stay separate on
+purpose.
+
 ## Configuration changes
 
 The default source scope is `paths.sourceRoots: ["src/**"]`. For a monorepo:
