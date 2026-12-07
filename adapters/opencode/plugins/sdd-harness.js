@@ -249,19 +249,21 @@ export default {
       }
     };
 
-    try {
-      for await (const event of ctx.event.subscribe({
-        types: ["session.idle", "session.updated", "session.tool.called"],
-        signal: controller.signal,
-      })) {
-        if (event.type === "session.idle") await onIdle(event);
-        if (event.type === "session.tool.called" && /^(task|subagent)$/i.test(String(event.data?.id ?? ""))) {
-          await subagentStart({ agent: event.data?.input?.agent ?? event.data?.input?.subagent_type });
+    void (async () => {
+      try {
+        for await (const event of ctx.event.subscribe({
+          types: ["session.idle", "session.tool.called"],
+          signal: controller.signal,
+        })) {
+          if (event.type === "session.idle") await onIdle(event);
+          if (event.type === "session.tool.called" && /^(task|subagent)$/i.test(String(event.data?.id ?? ""))) {
+            await subagentStart({ agent: event.data?.input?.agent ?? event.data?.input?.subagent_type });
+          }
         }
+      } catch {
+        // The event stream is optional; the tool hooks still enforce the guards.
       }
-    } catch {
-      // The event stream is optional; the tool hooks still enforce the guards.
-    }
+    })();
 
     return () => controller.abort();
   },

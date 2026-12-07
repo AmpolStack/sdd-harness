@@ -139,6 +139,15 @@ The V2 plugin registers:
 - `ctx.session.hook("prompt")` — parse `/sdd-*`, feature and `--mode`.
 - `ctx.event.subscribe` on `session.idle` — record reviewer verdict and run the Gatekeeper for the finished agent.
 
+`setup()` returns immediately; the event subscription runs in a background
+task and is aborted by the cleanup function. Awaiting the event loop inside
+`setup()` stalls OpenCode before the first model call — a bug caught by the
+live suite and covered by a regression test.
+
+OpenCode wraps a thrown plugin error as `error.type: "unknown"`. The stable
+guard code is the bracketed prefix in the message (`[WRITE_SCOPE]`,
+`[BASH_DENIED]`). Consumers should key on that code.
+
 The V1 `server()` object is also exported as a compatibility path.
 
 ### Known differences

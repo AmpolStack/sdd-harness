@@ -2,6 +2,9 @@
 .sdd/state/
 .sdd/handoffs/
 
+# Generated Navori export
+dist/
+
 # Local install probes
 node_modules/
 npm-debug.log*

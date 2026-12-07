@@ -24,12 +24,31 @@ node --test tests/*.test.mjs
 node bin/sdd-harness.mjs doctor
 ```
 
+Live CLIs (requires OpenCode and/or Claude Code):
+
+```bash
+node scripts/live/verify-opencode.mjs
+CLAUDE_BIN=/path/to/claude node scripts/live/verify-claude.mjs
+```
+
 Test the installer in a throwaway repository:
 
 ```bash
 node bin/sdd-harness.mjs init --target /tmp/throwaway --engine both
 node bin/sdd-harness.mjs doctor --target /tmp/throwaway
 ```
+
+Navori export:
+
+```bash
+node scripts/export-navori.mjs
+```
+
+## Adapter rule learned from the live run
+
+OpenCode waits for a plugin's `setup()` to resolve before the first model call.
+Never `await` the event stream inside `setup()`; start the subscription in the
+background and return the cleanup function. A regression test covers this.
 
 ## Style
 

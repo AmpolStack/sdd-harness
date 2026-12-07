@@ -214,6 +214,25 @@ sdd-harness/
 └─ docs/                         arquitectura, permisos, flujos, adaptadores
 ```
 
+## Verificación en vivo
+
+Los tests de protocolo corren en cualquier máquina. Los scripts live ejercitan los CLIs reales, porque un adaptador puede ser válido en papel y fallar en el dispatch real del motor.
+
+```bash
+npm run test:live            # OpenCode + Claude Code
+npm run test:live:opencode   # tool calls reales y audit trail
+npm run test:live:claude     # validación del CLI y dispatch de hooks
+```
+
+Verificado el 2026-12-07 (Windows 11, Node 24.14.1):
+
+| Check | Resultado |
+|---|---|
+| OpenCode 2.4.5 | plugin cargado; write permitido, denegación `WRITE_SCOPE`, denegación `BASH_DENIED`, audit trail escrito |
+| Claude Code 2.1.337 | doctor + validación de agent/command/skill; hooks `SessionStart` y `UserPromptSubmit` despachados; turno de modelo omitido sin login |
+
+Ver [`docs/live-testing.md`](./docs/live-testing.md) para prerequisitos y hallazgos, incluido el bug de `setup()` en OpenCode que encontró y corrigió la corrida live.
+
 ## Relación con navori-x
 
 El modelo de permisos y la taxonomía de artefactos se inspiran en [navori-x](https://github.com/AmpolStack/navori-x), pero este repositorio es independiente: no modifica navori-x, no lo importa y no lo necesita en runtime.
@@ -226,6 +245,8 @@ navori-x renderiza archivos por motor desde `engines` en `navori.config.json`. E
 Una diferencia importa: el renderer de OpenCode de navori-x emite agents, skills y commands, pero no hooks. Por eso la aplicación determinista en OpenCode necesita el plugin que se incluye aquí (`.opencode/plugins/sdd-harness.js`). La elección de proveedor cambia la capa de hooks, no solo las rutas.
 
 Si un repositorio usa ambas herramientas, `navori render --apply` puede regenerar `.claude/settings.json`. Vuelve a ejecutar `sdd-harness init --engine claude` y `doctor` después; el harness detecta hooks faltantes. Nunca edita navori ni sus bloques administrados.
+
+Para la ruta verificada con `navx add source` y los huecos para un plugin de primera clase, ver [`docs/navori-integration.md`](./docs/navori-integration.md).
 
 ## Alcance y límites
 

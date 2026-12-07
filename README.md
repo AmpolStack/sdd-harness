@@ -218,6 +218,28 @@ sdd-harness/
 └─ docs/                         architecture, permissions, flows, adapters
 ```
 
+## Live verification
+
+The protocol tests run on every machine. The live scripts exercise the real
+CLIs because an adapter can be valid on paper and still fail on the engine's
+actual dispatch contract.
+
+```bash
+npm run test:live            # OpenCode + Claude Code
+npm run test:live:opencode   # real model tool calls and audit trail
+npm run test:live:claude     # real CLI validation and hook dispatch
+```
+
+Verified on 2026-12-07 (Windows 11, Node 24.14.1):
+
+| Check | Result |
+|---|---|
+| OpenCode 2.4.5 | plugin loaded; allowed write, `WRITE_SCOPE` denial, `BASH_DENIED` denial, audit trail written |
+| Claude Code 2.1.337 | doctor + agent/command/skill validation; `SessionStart` and `UserPromptSubmit` hooks dispatched; model turn skipped without login |
+
+See [`docs/live-testing.md`](./docs/live-testing.md) for prerequisites and the
+findings, including the OpenCode `setup()` bug the live run caught and fixed.
+
 ## Relationship to navori-x
 
 The permission model and the artifact taxonomy are informed by [navori-x](https://github.com/AmpolStack/navori-x), but this repository is independent: it does not modify navori-x, import it, or require it at runtime.
@@ -230,6 +252,8 @@ navori-x renders engine-specific files from `engines` in `navori.config.json`. T
 One difference matters: navori-x's OpenCode renderer emits agents, skills and commands, but not hooks. Deterministic OpenCode enforcement therefore needs the plugin that ships here (`.opencode/plugins/sdd-harness.js`). That is why the provider choice changes the installed hook layer, not only the file paths.
 
 If a target repository uses both tools, `navori render --apply` can regenerate `.claude/settings.json`. Re-run `sdd-harness init --engine claude` and `doctor` afterwards; the harness detects missing hooks. It never edits navori or its managed blocks.
+
+For the verified `navx add source` path and the gaps for a first-class plugin, see [`docs/navori-integration.md`](./docs/navori-integration.md).
 
 ## Scope and limitations
 
