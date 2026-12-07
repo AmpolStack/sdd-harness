@@ -17,7 +17,7 @@
     "scripts/render-self.mjs",
     "docs",
     "README.md",
-    "README.es.md",
+    "README.en.md",
     "LICENSE"
   ],
   "engines": {
