@@ -41,6 +41,8 @@ Catalog: 9 skill(s), 7 agent(s), 10 command(s), 0 hook(s), 0 MCP
 Source registered and imported: 26 file(s)
 ```
 
+The imported agents, commands and skills also pass `claude plugin validate`.
+
 ### What this gives you
 
 - The 7 SDD agents in `.claude/agents/`.
